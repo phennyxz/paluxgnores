@@ -8,8 +8,14 @@ A palavra possui sete campos obrigatórios: `pc + pv + raiz + mod + sc1 + sv + s
 
 O prefixo CV utiliza os inventários gramaticais de 16 consoantes e 8 vogais; a tabela de referência pessoal de `pv` está definida na especificação. O léxico permanece aberto a fontes gregas, latinas e modernas consolidadas.
 
+## Matriz gramatical inicial
+
+As quatro tabelas estão documentadas: TPC e TSC possuem 16 atribuições cada; TPV e TSV possuem oito cada. A TSC é compartilhada pelas duas posições consonantais do sufixo. As 48 atribuições tabeladas não significam que a gramática e suas combinações estejam homologadas.
+
 ## Documentação
 - [SPEC.md](SPEC.md): decisões normativas confirmadas e delimitação de lacunas.
+- [TPC — tabela prefixal consonantal](tables/tpc.md): oito eixos complementares de relação referência–conceito, base de trabalho.
+- [TPV — tabela prefixal vocálica](tables/tpv.md): oito referências definidas em N10.
 - [TSC — tabela sufixal consonantal](tables/tsc.md): oito eixos binários compartilhados por sc1 e sc2, base de trabalho.
 - [TSV — tabela sufixal vocálica](tables/tsv.md): seis tempos e duas referências especiais, base de trabalho.
 - [CHANGELOG.md](CHANGELOG.md): histórico de decisões.
