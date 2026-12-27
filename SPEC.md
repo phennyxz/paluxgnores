@@ -2,7 +2,7 @@
 
 ## 1. Autoridade e estado
 
-Somente decisões explicitamente confirmadas pelo autor são normativas. Propostas, exemplos históricos e interpretações de IAs não criam regras. Identificadores N01–N16 são editoriais e servem à rastreabilidade em [REFERENCES.md](REFERENCES.md). Esta consolidação não constitui uma versão estável nem uma gramática executável.
+Somente decisões explicitamente confirmadas pelo autor são normativas. Propostas, exemplos históricos e interpretações de IAs não criam regras. Identificadores N01–N17 são editoriais e servem à rastreabilidade em [REFERENCES.md](REFERENCES.md). Esta consolidação não constitui uma versão estável nem uma gramática executável.
 
 ## 2. Estrutura da palavra
 
@@ -49,7 +49,7 @@ N10 — O prefixo é CV, com uma única consoante seguida de uma única vogal. p
 | i | neutro |
 | u | indefinido |
 
-Portanto há 128 combinações CV formais potenciais (16 × 8), sem garantia de validade semântica de todas elas; a tabela completa de pc ainda precisa de homologação.
+Portanto há 128 combinações CV formais potenciais (16 × 8), sem garantia de validade semântica de todas elas. A tabela inicial de pc encontra-se em TPC (N17); a TPV reproduz a tabela de pv acima.
 
 N11 — Os pares consonantais devem procurar preservar uma direção conceitual geral entre suas aplicações em pc, sc1 e sc2, sem identidade semântica obrigatória ou oposição rígida. A função depende da posição. O pertencimento de P no prefixo é um exemplo indicado pelo autor; não autoriza atribuir automaticamente o mesmo sentido a P no sufixo.
 
@@ -65,13 +65,15 @@ N14 — O sufixo serve também para indicar relações, funções e hierarquia e
 
 N15 — A posição do termo principal, a identificação inequívoca de dependências e a precedência entre operadores não estão formalizadas. A hipótese histórica de que a primeira palavra fixa sempre o escopo não é automaticamente normativa.
 
-## 6. Tabelas sufixais de trabalho
+## 6. Matriz gramatical de trabalho
 
 N16 — O autor aceitou documentar [TSC](tables/tsc.md), tabela das 16 consoantes compartilhada por sc1 e sc2, e [TSV](tables/tsv.md), tabela das oito vogais em sv (seis tempos e duas referências especiais). As tabelas são a base de trabalho para composição e testes, não homologação definitiva de todos os valores ou regras de combinação. Preservam-se os pares binários complementares, com D/T (indicação/interrogação) expressamente reafirmado pelo autor. A neutralização H em sc1 continua normativa (N08).
 
+N17 — O autor aceitou documentar a [TPC](tables/tpc.md) como tabela inicial das 16 relações prefixais em oito pares complementares. A [TPV](tables/tpv.md) registra a tabela já definida em N10. A TPC preserva a relação referência–conceito: B/P ser/possuir, K/G transformar/preservar, D/T direcionar/buscar, F/V emitir/receber, H/X neutro/contextual, L/R estruturar/relacionar, M/N interno/externo, S/Z definir/variar. A correlação TPC–TSC permanece uma tendência, sem sobreposição funcional com o tempo ou a lógica. A matriz inicial possui quatro tabelas documentadas, totalizando 48 atribuições (16 + 8 + 16 + 8), com TSC comum a sc1/sc2. Isso não equivale a uma gramática executável nem a homologação definitiva das combinações.
+
 ## 7. Questões abertas (não normativas)
 
-- Tabela semântica completa de pc; validação das atribuições da TSC de trabalho, sem presumir homologação final.
+- Validação das atribuições da TPC e da TSC de trabalho, delimitações semânticas, correlação entre tabelas e adequação às raízes/modificadores, sem presumir homologação final.
 - Equivalência, precedência e compatibilidade semântica das duas consoantes quando ambas são expressivas; escopo e regras de ligação.
 - Validação dos valores, distinções semânticas e escopo da TSV de trabalho; não se deve reutilizar automaticamente tabelas antigas de sv.
 - Segmentação inequívoca de raiz/mod, reconhecimento de acomodação fonética, condições de emprego de h e i, pronúncia e representação gráfica.
