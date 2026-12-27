@@ -1,5 +1,9 @@
 # Histórico de decisões
 
+## 2026-12-27 — corpus experimental: carta 002
+- Registrada nova amostra de duas frases e seis palavras gráficas, na forma estrutural discutida com o autor.
+- Mantida a carta 001 intacta; tradução e análise da nova amostra não publicadas nesta etapa. Nenhuma nova regra fonética ou gramatical homologada.
+
 ## 2026-12-27 — corpus experimental: carta 001
 - Registrada a amostra original de cinco parágrafos, com doze palavras gráficas, para teste cego independente com modelos de linguagem.
 - Mantida fora do repositório a tradução pretendida durante a etapa cega; o corpus não está homologado e nenhuma regra gramatical foi modificada.
