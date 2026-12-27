@@ -20,6 +20,7 @@ As quatro tabelas estão documentadas: TPC e TSC possuem 16 atribuições cada; 
 - [TSV — tabela sufixal vocálica](tables/tsv.md): seis tempos e duas referências especiais, base de trabalho.
 - [Tabela inicial de raízes e modificadores indicados](lexicon/initial.md): repertório lexical aberto, com formas candidatas e referências de origem.
 - [Referências geográficas e linguísticas](lexicon/references.md): nomes completos e abreviações portadas, candidatos de identificação.
+- [Corpus experimental](corpus/README.md): carta 001 e procedimento de teste cego, sem gabarito publicado.
 - [CHANGELOG.md](CHANGELOG.md): histórico de decisões.
 - [REFERENCES.md](REFERENCES.md): referências históricas, rastreabilidade das decisões recuperadas, propostas e experimentos sem autoridade normativa automática.
 
