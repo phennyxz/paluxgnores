@@ -2,10 +2,16 @@
 
 Linguagem construída morfo-semântica voltada à representação estruturada de conceitos e relações. Busca combinar partículas gramaticais controladas com vocabulário conceitual aberto, incluindo raízes e modificadores greco-latinos e modernos consolidados.
 
+## Estrutura vigente
+
+A palavra possui sete campos obrigatórios: `pc + pv + raiz + mod + sc1 + sv + sc2`. A raiz fornece o conceito amplo e o modificador necessariamente o refina. Quando somente uma consoante do sufixo precisa ser expressiva, `sc1 = H` e `sc2` assume a função expressiva, preservando `sv`.
+
+O prefixo CV utiliza os inventários gramaticais de 16 consoantes e 8 vogais; a tabela de referência pessoal de `pv` está definida na especificação. O léxico permanece aberto a fontes gregas, latinas e modernas consolidadas.
+
 ## Documentação
 - [SPEC.md](SPEC.md): decisões normativas confirmadas e delimitação de lacunas.
 - [CHANGELOG.md](CHANGELOG.md): histórico de decisões.
-- [REFERENCES.md](REFERENCES.md): referência histórica do trabalho com Gemini, sem autoridade normativa automática.
+- [REFERENCES.md](REFERENCES.md): referências históricas, rastreabilidade das decisões recuperadas, propostas e experimentos sem autoridade normativa automática.
 
 A implementação futura deverá obedecer à especificação. Traduções experimentais não criam regras automaticamente. Propostas, conflitos e lacunas devem permanecer identificados até decisão explícita do autor.
 
