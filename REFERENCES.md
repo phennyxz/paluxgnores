@@ -1,6 +1,6 @@
 # Referência histórica 0001 — trabalho com Gemini
 
-Registro consolidado do artigo fornecido pelo autor em 25/12/2026. Esta é uma síntese documental, não uma transcrição literal nem uma fonte normativa. As decisões posteriores em SPEC.md prevalecem.
+Registro consolidado do artigo fornecido pelo autor em 25/12/2026. Esta é uma síntese documental, não uma transcrição literal nem uma fonte normativa. As decisões posteriores em SPEC.md prevalecem. A seção 9 registra a recuperação documental de 26/12/2026.
 
 ## 1. Visão geral
 Pãluxgnores (“nossa luz do saber”) foi descrito como conlang morfo-semântica hierárquica, representação estruturada de pensamento e conhecimento, com encapsulamento de ontologia, referência, conceito, modificação, sintaxe, tempo/aspecto e lógica. Objetivos: compressão semântica, redução de partículas externas, explicitação de relações e escalabilidade lexical. Analogias históricas: Ithkuil e TCP/IP. Inventário fonêmico, testes de ambiguidade e padronização ainda abertos.
@@ -8,14 +8,14 @@ Pãluxgnores (“nossa luz do saber”) foi descrito como conlang morfo-semânti
 ## 2. Arquitetura histórica
 `Pc + PV + raiz + [mod] + (i) + sc1 + SV + sc2`.
 Pc: eixo ontológico; PV: pessoa/número/agência; raiz: núcleo conceitual; mod: especialização opcional; i: transição fonética; sc1: papel sintático/subordinação; SV: tempo/aspecto; sc2: modo discursivo.
-**CONFLICT:** a descrição exclusiva de sc1/sc2 foi corrigida pelo autor; ambas têm o mesmo papel geral. A opcionalidade de mod e a eventual omissão de consoante permanecem por conciliar.
+**CONFLICT:** a descrição exclusiva de sc1/sc2 foi corrigida pelo autor; ambas têm o mesmo papel geral. A opcionalidade de mod foi expressamente rejeitada pelo autor em 26/12/2026; a omissão de consoante foi resolvida mediante H em sc1. Ver N01, N05 e N08.
 
 ## 3. Fonologia
 Eixos citados: P/B (existência/posse), K/G (transformação/estabilidade), F/V (emissão/recepção). Outra listagem: ParB / PK / GD / TF / VH / XL / RM / NS / Z. Não canonizadas. Inserção fonética i e separação de sc1/sc2 por SV buscam facilitar pronúncia sem alterar significado.
 
 ## 4. Tabelas históricas (não normativas)
 - PV candidato A: a=eu, o=você, e=isto/ela, ai=nós.
-- PV candidato B: a=eu, ã=nós, e=tu, ê=vocês, o=ele, ô=eles, i=neutro, u=indefinido.
+- PV candidato B (posteriormente confirmado em N10): a=eu, ã=nós, e=tu, ê=vocês, o=ele, ô=eles, i=neutro, u=indefinido.
 - SV histórico: e=presente, i=passado, o=futuro, a=atemporal, u=contínuo. **CONFLICT:** substituído quanto à classificação pela decisão de seis tempos; grafias não definidas.
 - sc2 histórico: m=afirmação, p=pergunta, n=negação, z=neutro/herdado.
 - sc1 histórico: s=sujeito, o=objeto; [PROV] c=causa/meio, q=qualificador/alvo, z experimental. O uso de o como consoante requer revisão.
@@ -39,4 +39,55 @@ Exemplos não homologados:
 SPEC.md, CHANGELOG.md; grammar/morphology.md, phonology.md, scope-and-trees.md; tables/pv-candidates.csv, sv-sc.csv, lexicon-core.csv; experiments/10-turn-script.md, translations.md; rfcs/0001-pv-canon.md.
 Propostas: etiquetar novas regras/raízes como PROV ou RFC até aprovação; lint de coerência modal e registro de divergências entre exemplos e especificação. A política de lint depende da revisão da semântica modal.
 
-Nenhuma tabela ou exemplo acima é automaticamente canônico.
+Nenhuma tabela ou exemplo acima é automaticamente canônico; a tabela PV B é vigente por confirmação direta independente do autor, registrada em N10.
+
+## 9. Recuperação documental — 26/12/2026
+
+Os PDFs são registros de conversas fornecidos pelo autor, não fontes normativas por si sós. As páginas indicam a paginação dos PDFs recebidos. Foram recuperadas especialmente as declarações diretas do autor, distinguindo-as de propostas dos modelos. Os PDFs integrais não foram publicados neste repositório.
+
+| Fonte histórica | Página(s) | Evidência / estado |
+|---|---|---|
+| Sistema fonético binário.pdf | 1–2 | N09, estrutura e pares explicitamente apresentados pelo autor |
+| Tabela de Prefixos.pdf | 13, 18 | N09–N10: pares, CV, tabela pv, relação da referência com o conceito |
+| Sistema fonético binário.pdf | 52–56 | N01, N12: refinamento conceitual e orientação cognitiva; leitura anterior de mod opcional corrigida pelo autor nesta consolidação |
+| Tabela de Prefixos.pdf | 45, 62 | N02, N12: origem conceitual e repertório aberto, ordem raiz/mod |
+| Sistema fonético binário.pdf | 119–130, 139 | N11, N14–N15: relação, escopo local/global, redundância e tendência semântica entre posições; exemplo explicitamente ilustrativo |
+| Sistema fonético binário.pdf | 163 | N03–N04: separação por sv e i de acomodação |
+| Tabela de Prefixos.pdf | 89–90 | N13: recordação do autor sobre h e i; separação vocálica por h descrita pelo modelo, critérios a confirmar |
+| Análise do Pãluxgnores.pdf | 6 | N05–N07: sete elementos, mesma natureza de sc1/sc2, seis tempos |
+| Conversa de consolidação de 26/12/2026 (posterior aos PDFs) | — | N01, N05, N08: mod obrigatório; sem omissão de sc1, H neutralizado quando somente sc2 é expressivo |
+| Sistema fonético binário.pdf | 169–173 | Proposta de siglas geográficas/modificadores; módulo LOC adicional sugerido pela IA, não homologado |
+| Tabela de Prefixos.pdf | 85–88 | Tabelas de pc propostas e inventário corrigido; valores ainda não homologados |
+| Tabela de Prefixos.pdf | 91–93 | Exemplos antigos e ilustrativos; não homologados |
+| Tradução de Experimento - Google Gemini.pdf | 1–2, 39–41 | Traduções provisórias e conflitos declarados de tabelas |
+| Análise do Pãluxgnores.pdf | 7–15 | Registro de teste com Dora e solicitação de auditoria |
+| Tabela de Prefixos.pdf | 116–125 | Testes com Qwen e Copilot relatados pelo autor, respostas e avaliações preliminares |
+
+### 9.1. Tabelas consonantais — proposta não homologada
+
+Uma das últimas propostas registradas em Tabela de Prefixos.pdf, pp. 86–87, foi:
+
+| Par | Primeiro polo proposto | Segundo polo proposto |
+|---|---|---|
+| B/P | ser/existir | possuir/conter |
+| K/G | receber | fornecer |
+| D/T | transformar | preservar |
+| F/V | interno | externo |
+| H/X | causar | resultar |
+| L/R | integrar | diferenciar |
+| M/N | conhecer | desconhecer |
+| S/Z | potencial | realizado |
+
+O autor criticou atribuições que usurpavam as funções do sufixo. A tabela é material de trabalho, não resultado de homologação. Outras versões distribuíram os eixos de modo diferente; a lista de pares fonéticos em N09 não implica que estas atribuições sejam todas válidas.
+
+### 9.2. Escopo e exemplos ilustrativos
+
+O autor usou `damakeped pehomeved` para ilustrar “eu construirei uma casa para ele” em Sistema fonético binário.pdf, esclarecendo que as relações eram hipotéticas. A variante `damakeped pehomevot` ilustra um termo local com pergunta e referência temporal própria. Não extrair tabelas canônicas desses exemplos: `pe`, por exemplo, não indica terceira pessoa segundo a tabela vigente de pv. A regra geral recuperada é a existência de escopo local sob o termo principal (N14), não a homologação das palavras ilustrativas.
+
+### 9.3. Experimentos
+
+Foram registrados testes com Dora (conversa conduzida com Gemini), Qwen e Copilot. Observou-se reconhecimento de raízes, tentativas de recuperação estrutural, interpretação contextual, decomposição e imitação comunicativa; os resultados não demonstram domínio gramatical nem permitem comparação quantitativa controlada. Cartas, respostas e traduções devem permanecer experimentais até auditoria individual com a especificação vigente.
+
+### 9.4. Outras fontes do conjunto histórico
+
+Também foram fornecidos Regras do Pãluxgnores.pdf, Resumo do projeto.pdf, Pãluxgnores_ Governança de Repositório - Google Gemini.pdf, Pãluxgnores_ Consolidação e Próximos Passos - Google Gemini.pdf, Análise Técnica do Pãluxgnores - Google Gemini.pdf, O Pãluxgnores - Google Gemini.pdf e Pãluxgnores_ Linguagem de Programação do Pensamento - Google Gemini.pdf. São material de contexto e discussão, não homologação automática de tabelas, classificações linguísticas, interpretações sobre o projeto ou alegações de originalidade/desempenho.
