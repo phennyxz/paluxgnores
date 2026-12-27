@@ -1,5 +1,11 @@
 # Histórico de decisões
 
+## 2026-12-27 — admissão lexical e referencial
+- Confirmado o princípio de assimilação fonética e conceitual dos empréstimos sob a ótica do falante do Pãluxgnores, sem obrigatoriedade de copiar grafias estrangeiras (N18).
+- Autor aceitou nomes completos e abreviações portadas para localidades, idiomas e referências, sem exigir incorporação literal de códigos ISO (N19).
+- Publicados repertórios iniciais de raízes/modificadores e referências geográficas/linguísticas, com formas candidatas, origens de referência e adaptações a validar (N20).
+- Mantidos inventário de 24 caracteres, sete campos obrigatórios, repertório lexical aberto e as quatro tabelas gramaticais; nenhuma associação lexical individual foi automaticamente homologada.
+
 ## 2026-12-26 — matriz gramatical inicial completa em tabelas
 - Autor aceitou documentar TPC inicial com oito pares, mantendo S/Z como definir/variar e M/N como interno/externo; registrada a interpretação operacional da correlação M/N.
 - Adicionadas TPC e TPV (esta última reproduz sem alterações a tabela já definida em N10).
