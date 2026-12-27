@@ -1,5 +1,14 @@
 # Histórico de decisões
 
+## 2026-12-26 — consolidação normativa a partir dos históricos
+- Confirmada sem ressalvas a obrigatoriedade de raiz e mod: o conceito amplo exige refinamento, inclusive para a aplicação na frase; encerrada a interpretação histórica de mod opcional (N01, N05).
+- Confirmado H em sc1 quando somente sc2 exerce função expressiva; mantidos os sete campos e sv entre as consoantes (N08). Não há omissão estrutural de sufixo nessa simplificação.
+- Recuperados inventários de 8 vogais e 16 consoantes, pares complementares, prefixo CV e tabela oficial de pv (N09–N10).
+- Recuperados princípio de correlação semântica ampla entre posições, orientação lexical greco-latina/moderna e a relação de escopo local com o termo principal (N11–N15).
+- Documentada a recordação de h e i na acomodação fonética; critérios de h ainda requerem confirmação, sem confusão com H neutralizador.
+- Catalogadas evidências dos históricos e testes com Dora, Qwen e Copilot em REFERENCES.md; preservadas propostas e exemplos não homologados.
+- Não homologadas as tabelas consonantais completas, as grafias dos seis tempos, nem qualquer corpus, parser, licença ou versão estável.
+
 ## 2026-12-25 — inicialização documental
 - Registradas as sete denominações estruturais confirmadas pelo autor.
 - Registradas a declaração de necessidade dos elementos e a discussão ainda aberta sobre omissão de uma consoante de sufixo.
