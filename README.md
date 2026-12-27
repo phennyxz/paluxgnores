@@ -18,6 +18,8 @@ As quatro tabelas estão documentadas: TPC e TSC possuem 16 atribuições cada; 
 - [TPV — tabela prefixal vocálica](tables/tpv.md): oito referências definidas em N10.
 - [TSC — tabela sufixal consonantal](tables/tsc.md): oito eixos binários compartilhados por sc1 e sc2, base de trabalho.
 - [TSV — tabela sufixal vocálica](tables/tsv.md): seis tempos e duas referências especiais, base de trabalho.
+- [Tabela inicial de raízes e modificadores indicados](lexicon/initial.md): repertório lexical aberto, com formas candidatas e referências de origem.
+- [Referências geográficas e linguísticas](lexicon/references.md): nomes completos e abreviações portadas, candidatos de identificação.
 - [CHANGELOG.md](CHANGELOG.md): histórico de decisões.
 - [REFERENCES.md](REFERENCES.md): referências históricas, rastreabilidade das decisões recuperadas, propostas e experimentos sem autoridade normativa automática.
 
