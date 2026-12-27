@@ -2,7 +2,7 @@
 
 ## 1. Autoridade e estado
 
-Somente decisões explicitamente confirmadas pelo autor são normativas. Propostas, exemplos históricos e interpretações de IAs não criam regras. Identificadores N01–N15 são editoriais e servem à rastreabilidade em [REFERENCES.md](REFERENCES.md). Esta consolidação não constitui uma versão estável nem uma gramática executável.
+Somente decisões explicitamente confirmadas pelo autor são normativas. Propostas, exemplos históricos e interpretações de IAs não criam regras. Identificadores N01–N16 são editoriais e servem à rastreabilidade em [REFERENCES.md](REFERENCES.md). Esta consolidação não constitui uma versão estável nem uma gramática executável.
 
 ## 2. Estrutura da palavra
 
@@ -24,7 +24,7 @@ Forma obrigatória: `pc + pv + raiz + mod + sc1 + sv + sc2`.
 - N04 — Admite-se i de transição fonética entre o núcleo conceitual e o sufixo quando necessário, sem função semântica própria.
 - N05 — Os sete elementos são obrigatórios. A simplificação não omite sc1: emprega a neutralização prevista em N08.
 - N06 — sc1 e sc2 desempenham o mesmo papel geral e podem indicar relações entre termos, subordinação, negação e outras funções. Não se restringe uma posição à sintaxe e a outra à lógica.
-- N07 — sv é única e classifica seis tempos: dois futuros, dois presentes e dois passados. Os valores individuais e grafias ainda não estão homologados.
+- N07 — sv é única e classifica seis tempos: dois futuros, dois presentes e dois passados. As correspondências individuais foram consolidadas em uma tabela de trabalho, TSV, incluindo duas referências especiais propostas (i/u); ainda requerem validação final.
 - N08 — Quando apenas uma consoante sufixal deve exercer função expressiva, sc1 é H, neutralizado nessa aplicação, e sc2 assume a função expressiva. sv permanece presente. H não é uma omissão de campo nem implica neutralidade em outras posições. Não se presume que as duas posições sejam livremente permutáveis.
 
 ## 3. Inventários e prefixo
@@ -65,11 +65,15 @@ N14 — O sufixo serve também para indicar relações, funções e hierarquia e
 
 N15 — A posição do termo principal, a identificação inequívoca de dependências e a precedência entre operadores não estão formalizadas. A hipótese histórica de que a primeira palavra fixa sempre o escopo não é automaticamente normativa.
 
-## 6. Questões abertas (não normativas)
+## 6. Tabelas sufixais de trabalho
 
-- Tabela semântica completa de pc e das consoantes de sufixo; os pares fonéticos e a neutralização de sc1 por H não homologam as demais atribuições.
+N16 — O autor aceitou documentar [TSC](tables/tsc.md), tabela das 16 consoantes compartilhada por sc1 e sc2, e [TSV](tables/tsv.md), tabela das oito vogais em sv (seis tempos e duas referências especiais). As tabelas são a base de trabalho para composição e testes, não homologação definitiva de todos os valores ou regras de combinação. Preservam-se os pares binários complementares, com D/T (indicação/interrogação) expressamente reafirmado pelo autor. A neutralização H em sc1 continua normativa (N08).
+
+## 7. Questões abertas (não normativas)
+
+- Tabela semântica completa de pc; validação das atribuições da TSC de trabalho, sem presumir homologação final.
 - Equivalência, precedência e compatibilidade semântica das duas consoantes quando ambas são expressivas; escopo e regras de ligação.
-- Valores, distinções semânticas e grafias das seis categorias temporais; não se deve reutilizar automaticamente tabelas antigas de sv.
+- Validação dos valores, distinções semânticas e escopo da TSV de trabalho; não se deve reutilizar automaticamente tabelas antigas de sv.
 - Segmentação inequívoca de raiz/mod, reconhecimento de acomodação fonética, condições de emprego de h e i, pronúncia e representação gráfica.
 - Padronização de siglas geográficas como possíveis modificadores, conforme proposta histórica.
 - Léxico de referência, corpus homologado, regras de combinação e formalização computacional.
