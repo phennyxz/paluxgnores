@@ -2,7 +2,7 @@
 
 ## 1. Autoridade e estado
 
-Somente decisões explicitamente confirmadas pelo autor são normativas. Propostas, exemplos históricos e interpretações de IAs não criam regras. Identificadores N01–N17 são editoriais e servem à rastreabilidade em [REFERENCES.md](REFERENCES.md). Esta consolidação não constitui uma versão estável nem uma gramática executável.
+Somente decisões explicitamente confirmadas pelo autor são normativas. Propostas, exemplos históricos e interpretações de IAs não criam regras. Identificadores N01–N20 são editoriais e servem à rastreabilidade em [REFERENCES.md](REFERENCES.md). Esta consolidação não constitui uma versão estável nem uma gramática executável.
 
 ## 2. Estrutura da palavra
 
@@ -34,7 +34,7 @@ N09 — Os pares complementares ou antagonistas estabelecidos pelo autor são:
 - Vogais: a/ã, e/ê, o/ô, i/u.
 - Consoantes: B/P, K/G, D/T, F/V, H/X, L/R, M/N, S/Z.
 
-O inventário gramatical compreende 8 vogais e 16 consoantes. Os pares são uma organização própria do idioma, não uma afirmação de oposição fonética absoluta nem uma restrição lexical automática às raízes importadas. Detalhes de pronúncia, incluindo a notação de abertura vocálica, ainda requerem formalização.
+O inventário gramatical compreende 8 vogais e 16 consoantes. Os pares são uma organização própria do idioma, não uma afirmação de oposição fonética absoluta nem uma proibição de importar conceitos; suas formas lexicais são assimiladas segundo N18. Detalhes de pronúncia, incluindo a notação de abertura vocálica, ainda requerem formalização.
 
 N10 — O prefixo é CV, com uma única consoante seguida de uma única vogal. pc indica a relação da referência com o conceito, sem substituir a raiz nem usurpar as funções do sufixo. pv identifica a pessoa, pluralidade ou referência do termo. No termo principal, essa referência pode corresponder ao sujeito.
 
@@ -71,13 +71,21 @@ N16 — O autor aceitou documentar [TSC](tables/tsc.md), tabela das 16 consoante
 
 N17 — O autor aceitou documentar a [TPC](tables/tpc.md) como tabela inicial das 16 relações prefixais em oito pares complementares. A [TPV](tables/tpv.md) registra a tabela já definida em N10. A TPC preserva a relação referência–conceito: B/P ser/possuir, K/G transformar/preservar, D/T direcionar/buscar, F/V emitir/receber, H/X neutro/contextual, L/R estruturar/relacionar, M/N interno/externo, S/Z definir/variar. A correlação TPC–TSC permanece uma tendência, sem sobreposição funcional com o tempo ou a lógica. A matriz inicial possui quatro tabelas documentadas, totalizando 48 atribuições (16 + 8 + 16 + 8), com TSC comum a sc1/sc2. Isso não equivale a uma gramática executável nem a homologação definitiva das combinações.
 
-## 7. Questões abertas (não normativas)
+## 7. Admissão lexical e referencial
+
+N18 — A incorporação de termos externos importa conceito e sonoridade assimilados segundo a percepção e capacidade articulatória de um falante do Pãluxgnores, respeitando o inventário do idioma. Não se exige a grafia de origem nem se estabelece uma substituição mecânica universal de letras. A forma original pode ser conservada no registro documental.
+
+N19 — Admitem-se nomes completos e abreviações portadas para identificar localidades, idiomas e outras entidades referenciáveis. A raiz indica o domínio conceitual; o modificador especifica o referente; não se cria um campo adicional. As abreviações podem ter extensão variável, devem ser foneticamente assimiladas e não podem introduzir ambiguidade referencial no domínio. Identificadores padronizados externos (por exemplo, ISO) podem servir de referência documental, sem obrigação de serem copiados literalmente na palavra. Critérios de desambiguação e adaptação específica permanecem a formalizar.
+
+N20 — O autor autorizou publicar a [tabela inicial de raízes e modificadores indicados](lexicon/initial.md) e as [referências geográficas e linguísticas](lexicon/references.md). São repertórios abertos e candidatos de trabalho, não validação individual de todas as entradas, pronúncias ou combinações. A obrigatoriedade e hierarquia raiz/mod permanecem vigentes (N01–N02, N05, N12).
+
+## 8. Questões abertas (não normativas)
 
 - Validação das atribuições da TPC e da TSC de trabalho, delimitações semânticas, correlação entre tabelas e adequação às raízes/modificadores, sem presumir homologação final.
 - Equivalência, precedência e compatibilidade semântica das duas consoantes quando ambas são expressivas; escopo e regras de ligação.
 - Validação dos valores, distinções semânticas e escopo da TSV de trabalho; não se deve reutilizar automaticamente tabelas antigas de sv.
 - Segmentação inequívoca de raiz/mod, reconhecimento de acomodação fonética, condições de emprego de h e i, pronúncia e representação gráfica.
-- Padronização de siglas geográficas como possíveis modificadores, conforme proposta histórica.
-- Léxico de referência, corpus homologado, regras de combinação e formalização computacional.
+- Validação das formas portadas, abreviações e nomes completos; desambiguação entre identidades homônimas, correspondência documental e critérios fonéticos (N18–N19).
+- Validação e expansão do léxico inicial, corpus homologado, regras de combinação e formalização computacional.
 
 Não há ainda gramática executável ou garantia de interpretação determinística. A obrigatoriedade de mod e a não omissão de sc1 estão resolvidas; não devem voltar a ser tratadas como lacunas sem nova decisão explícita do autor.
