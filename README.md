@@ -10,6 +10,8 @@ O prefixo CV utiliza os inventários gramaticais de 16 consoantes e 8 vogais; a 
 
 ## Documentação
 - [SPEC.md](SPEC.md): decisões normativas confirmadas e delimitação de lacunas.
+- [TSC — tabela sufixal consonantal](tables/tsc.md): oito eixos binários compartilhados por sc1 e sc2, base de trabalho.
+- [TSV — tabela sufixal vocálica](tables/tsv.md): seis tempos e duas referências especiais, base de trabalho.
 - [CHANGELOG.md](CHANGELOG.md): histórico de decisões.
 - [REFERENCES.md](REFERENCES.md): referências históricas, rastreabilidade das decisões recuperadas, propostas e experimentos sem autoridade normativa automática.
 

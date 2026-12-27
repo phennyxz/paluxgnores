@@ -1,5 +1,11 @@
 # Histórico de decisões
 
+## 2026-12-26 — tabelas sufixais de trabalho
+- Autor aceitou documentar TSC e TSV como base de trabalho; ver N16 e os arquivos tables/tsc.md e tables/tsv.md.
+- TSC consolida oito eixos complementares para sc1/sc2, com D/T (indicação/interrogação) reafirmado pelo autor e H neutralizador preservado.
+- TSV consolida seis tempos e duas referências especiais i/u; distingue a reconstrução atual das propostas históricas divergentes.
+- Registradas combinações de exemplo e questões de cobertura, escopo e hierarquia para testes futuros; não há homologação final de todas as associações ou combinações.
+
 ## 2026-12-26 — consolidação normativa a partir dos históricos
 - Confirmada sem ressalvas a obrigatoriedade de raiz e mod: o conceito amplo exige refinamento, inclusive para a aplicação na frase; encerrada a interpretação histórica de mod opcional (N01, N05).
 - Confirmado H em sc1 quando somente sc2 exerce função expressiva; mantidos os sete campos e sv entre as consoantes (N08). Não há omissão estrutural de sufixo nessa simplificação.

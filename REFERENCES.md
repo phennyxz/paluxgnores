@@ -91,3 +91,9 @@ Foram registrados testes com Dora (conversa conduzida com Gemini), Qwen e Copilo
 ### 9.4. Outras fontes do conjunto histórico
 
 Também foram fornecidos Regras do Pãluxgnores.pdf, Resumo do projeto.pdf, Pãluxgnores_ Governança de Repositório - Google Gemini.pdf, Pãluxgnores_ Consolidação e Próximos Passos - Google Gemini.pdf, Análise Técnica do Pãluxgnores - Google Gemini.pdf, O Pãluxgnores - Google Gemini.pdf e Pãluxgnores_ Linguagem de Programação do Pensamento - Google Gemini.pdf. São material de contexto e discussão, não homologação automática de tabelas, classificações linguísticas, interpretações sobre o projeto ou alegações de originalidade/desempenho.
+
+## 10. Consolidação das tabelas sufixais de trabalho
+
+O autor aprovou o prosseguimento documental com TSC e TSV. Em [TSC](tables/tsc.md) foi registrada a proposta unificada das 16 consoantes em oito eixos, preservando a confirmação direta de D/T e H neutralizado. Em [TSV](tables/tsv.md) foram registrados os seis tempos citados pelo autor e duas referências especiais i/u; a correspondência individual é uma reconstrução de trabalho, não transcrição literal de uma tabela histórica homologada.
+
+Sistema fonético binário.pdf, pp. 35–43, 81–90 e 139–143, registra propostas sufixais anteriores, incluindo K negação, D indicação, T interrogação, H neutralização e alternativas de papéis relacionais. As atribuições anteriores de K consequência, H principal, Z imperativo ou contexto, N objeto ou neutralização não são acumuladas automaticamente à TSC vigente de trabalho. A p. 30 enumera os seis tempos; a p. 82 propõe os quatro pares vocálicos temporais com valores parcialmente divergentes. A TSV documenta essas diferenças explicitamente.
