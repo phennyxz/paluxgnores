@@ -1,5 +1,9 @@
 # Histórico de decisões
 
+## 2026-12-27 — corpus experimental: carta 001
+- Registrada a amostra original de cinco parágrafos, com doze palavras gráficas, para teste cego independente com modelos de linguagem.
+- Mantida fora do repositório a tradução pretendida durante a etapa cega; o corpus não está homologado e nenhuma regra gramatical foi modificada.
+
 ## 2026-12-27 — admissão lexical e referencial
 - Confirmado o princípio de assimilação fonética e conceitual dos empréstimos sob a ótica do falante do Pãluxgnores, sem obrigatoriedade de copiar grafias estrangeiras (N18).
 - Autor aceitou nomes completos e abreviações portadas para localidades, idiomas e referências, sem exigir incorporação literal de códigos ISO (N19).
