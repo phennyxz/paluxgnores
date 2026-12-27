@@ -1,5 +1,11 @@
 # Histórico de decisões
 
+## 2026-12-26 — matriz gramatical inicial completa em tabelas
+- Autor aceitou documentar TPC inicial com oito pares, mantendo S/Z como definir/variar e M/N como interno/externo; registrada a interpretação operacional da correlação M/N.
+- Adicionadas TPC e TPV (esta última reproduz sem alterações a tabela já definida em N10).
+- Registrada a matriz comparativa TPC–TSC e a distinção funcional entre pc, sc e sv, N17.
+- As quatro tabelas estão documentadas; testes de composição e validação integral continuam pendentes. Nenhuma atribuição de TSC ou TSV foi alterada.
+
 ## 2026-12-26 — tabelas sufixais de trabalho
 - Autor aceitou documentar TSC e TSV como base de trabalho; ver N16 e os arquivos tables/tsc.md e tables/tsv.md.
 - TSC consolida oito eixos complementares para sc1/sc2, com D/T (indicação/interrogação) reafirmado pelo autor e H neutralizador preservado.
