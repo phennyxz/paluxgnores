@@ -93,6 +93,34 @@ function runTask(task,selectors){
    (el instanceof HTMLTextAreaElement||(el instanceof HTMLInputElement&&['text','search',''].includes(el.type||''))||el.isContentEditable);
  const describe=el=>el.tagName?.toLowerCase()+(el.id?'#'+el.id:'')+(el.getAttribute('contenteditable')!==null?' [contenteditable='+el.getAttribute('contenteditable')+']':'');
  const val=el=>el instanceof HTMLTextAreaElement||el instanceof HTMLInputElement?el.value:el.innerText;
+ // Quill exposes paragraph layout via innerText (often double newlines).
+ // Recover logical lines only from a known, plain Quill DOM; do not trim
+ // whitespace, fold Unicode, or accept arbitrary changed text.
+ const normalize=t=>t.replace(/\r\n/g,'\n');
+ const quillText=el=>{
+   if(!el.matches?.('.ql-editor[contenteditable]'))return null;
+   const inline=node=>{
+     if(node.nodeType===3)return node.nodeValue;
+     if(node.nodeType!==1||!['SPAN','B','STRONG','I','EM','U','S','CODE','A'].includes(node.tagName))return null;
+     const parts=Array.from(node.childNodes,inline);
+     return parts.includes(null)?null:parts.join('');
+   };
+   const lines=Array.from(el.childNodes,node=>{
+     if(node.nodeType!==1||!['P','DIV'].includes(node.tagName))return null;
+     const children=Array.from(node.childNodes);
+     if(children.length===1&&children[0].tagName==='BR')return '';
+     const parts=children.map(inline);
+     return parts.includes(null)?null:parts.join('');
+   });
+   return lines.length&&!lines.includes(null)?lines.join('\n'):null;
+ };
+ const matchesText=(el,text)=>{
+   const expected=normalize(text);
+   if(normalize(val(el))===expected)return true;
+   const logical=quillText(el);
+   return logical!==null&&normalize(logical)===expected&&
+     normalize(val(el)).replace(/\n/g,'')===expected.replace(/\n/g,'');
+ };
  const checkUrl=()=>{if(location.href!==task.url)throw Error('A aba mudou de conversa; envio interrompido.');};
  const getAssistant=()=>{
    const a=find(selectors.assistant);
@@ -111,6 +139,8 @@ function runTask(task,selectors){
     if(inputs.length!==1)throw Error('Editor: '+matches.length+' elemento(s) visível(is), '+inputs.length+' campo(s) editável(is). Seletor: '+selectors.input+'. '+(matches.length?'Encontrado: '+matches.map(describe).join(', ')+'. ':'')+'Na extensão, selecione o campo de digitação real e valide novamente.');
     const input=inputs[0];
     if(val(input).trim())throw Error('Editor '+describe(input)+' contém rascunho ('+val(input).trim().length+' caracteres). Guarde e limpe o campo; nada foi enviado.');
+    if(task.role==='G'&&/#model-response-message-content[\w-]+/.test(selectors.assistant))
+      throw Error('Seletor de resposta aponta para uma mensagem antiga do Gemini. Use model-response [id^="model-response-message-content"], valide e autorize novamente.');
     const baseline=getAssistant();
     if(!baseline.count)throw Error('Nenhuma resposta anterior identificada; confirme seletor de resposta.');
     input.focus();
@@ -124,8 +154,7 @@ function runTask(task,selectors){
     }else throw Error('Editor deixou de ser editável. Revalide o campo de digitação.');
     await sleep(600);
     checkUrl();
-    // The editor may normalize CRLF. Do not send anything else if it changes the message.
-    if(val(input).replace(/\r\n/g,'\n')!==task.text.replace(/\r\n/g,'\n'))throw Error('Editor alterou o texto. Revise o rascunho; nada enviado.');
+    if(!matchesText(input,task.text))throw Error('Editor alterou o texto (esperado '+task.text.length+' caracteres; texto visível '+val(input).length+'). Revise o rascunho; nada enviado.');
     // Some sites replace the voice control with Send only after input is entered.
     let sends=ready();
     for(let attempt=0;!sends.length&&attempt<20;attempt++){
@@ -133,7 +162,7 @@ function runTask(task,selectors){
     }
     if(sends.length!==1)throw Error('Botão de envio ausente, desabilitado ou ambíguo. Calibre o botão na extensão com o rascunho visível; nada foi enviado.');
     checkUrl();
-    if(val(input).replace(/\r\n/g,'\n')!==task.text.replace(/\r\n/g,'\n')||find(selectors.stop).length)throw Error('Editor ou estado de geração mudou antes do envio.');
+    if(!matchesText(input,task.text)||find(selectors.stop).length)throw Error('Editor ou estado de geração mudou antes do envio.');
     sent=true; // Once the click is attempted its side effects are uncertain, even if it throws.
     sends[0].click();
     let last='',stable=0,started=false;

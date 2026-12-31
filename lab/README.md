@@ -99,3 +99,10 @@ Falhas confirmadas antes do clique exibem participante, etapa e instrução de c
 ### Bridge 0.2.3 — seletores pendentes e autorização
 
 Alterações manuais nos seletores são salvas como rascunho do papel e usadas tanto na validação individual quanto na coletiva, sem substituir a autorização anterior até o clique explícito de autorizar. A extensão exibe o editor autorizado e informa se há alteração pendente. A autorização coletiva substitui as autorizações anteriores apenas pelos papéis efetivamente validados no teste atual; editar um seletor invalida a validação anterior. A validação não envia mensagem.
+
+
+### Bridge 0.2.4 — editor rico do Gemini e respostas dinâmicas
+
+No editor Quill, a verificação literal aceita, além do texto visível idêntico, a reconstrução das linhas de parágrafos simples do DOM. A formatação visual pode duplicar quebras de linha ou acrescentar uma quebra de layout no fim. O conteúdo lógico ainda precisa coincidir integralmente (inclusive espaços, Unicode e linhas vazias); alterações reais continuam bloqueadas antes do clique. O teste é repetido imediatamente antes do envio.
+
+O seletor de uma resposta individual do Gemini (por exemplo, um ID começando por `#model-response-message-content_`) não acompanha a próxima resposta. Use `model-response [id^="model-response-message-content"]` no campo Resposta do assistente, valide a prévia e autorize novamente; o seletor visual prefere esse padrão quando identifica o bloco correspondente. Após atualizar e recarregar a extensão, preserve e limpe manualmente qualquer rascunho rejeitado antes da validação; não clique em enviar manualmente. Retome a etapa pendente no Lab, sem criar outro experimento. Se a conversa estiver bloqueada pelo provedor, resolva o acesso pelos meios oficiais antes de retomar.

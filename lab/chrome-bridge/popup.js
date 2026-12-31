@@ -27,6 +27,7 @@ function validationReport(d){
  if(d.input!==1)issues.push('editor: '+d.matches+' elemento(s) visível(is), '+d.input+' editável(is) (esperado 1). '+d.editorInfo);
  if(d.draftLength)issues.push('rascunho de '+d.draftLength+' caracteres: guarde e limpe o editor antes de autorizar');
  if(d.send>1)issues.push('envio '+d.send+' (ambíguo)');
+ if(d.fixedResponse)issues.push('seletor preso a uma resposta do Gemini; escolha model-response [id^="model-response-message-content"]');
  if(d.assistant<1||!d.preview.trim())issues.push('resposta '+d.assistant+' (nenhum texto)');
  if(d.stop)issues.push('geração '+d.stop+' (aguarde)');
  const counts='editor='+d.input+' · envio='+d.send+' · respostas='+d.assistant+' · gerando='+d.stop;
@@ -44,7 +45,7 @@ function inspectTab(s){
  const describe=el=>el.tagName.toLowerCase()+(el.id?'#'+el.id:'')+(el.getAttribute('contenteditable')!==null?' [contenteditable='+el.getAttribute('contenteditable')+']':'');
  const draftLength=el?('value' in el?el.value:el.innerText||'').trim().length:0;
  let responses=nodes('assistant');responses=responses.filter(x=>!responses.some(y=>x!==y&&y.contains(x)));
- return {input:editors.length,matches:matches.length,editorInfo:(el?describe(el):matches.map(describe).join(', '))||'Nenhum elemento encontrado',draftLength,send:nodes('send').length,assistant:responses.length,stop:nodes('stop').length,preview:(responses.at(-1)?.innerText||'').slice(0,800)};
+ return {fixedResponse:/#model-response-message-content[\w-]+/.test(s.assistant),input:editors.length,matches:matches.length,editorInfo:(el?describe(el):matches.map(describe).join(', '))||'Nenhum elemento encontrado',draftLength,send:nodes('send').length,assistant:responses.length,stop:nodes('stop').length,preview:(responses.at(-1)?.innerText||'').slice(0,800)};
 }
 function selectors(){return Object.fromEntries(FIELDS.map(k=>[k,$(k).value.trim()]));}
 function loadRole(){let r=$('role').value;for(const k of FIELDS)$(k).value=(drafts[r]||bindings[r]?.selectors||PRESETS[r])[k];reset();showBinding();$('preview').textContent=bindings[r]?.url||'';}
@@ -116,6 +117,7 @@ $('pick').onclick=async()=>{
       if(!el?.closest)return el;
       if(field==='send'||field==='stop')return el.closest('button,[role="button"]')||el;
       if(field==='input')return el.closest('textarea,input,[contenteditable="true"],[contenteditable="plaintext-only"]')||el;
+      if(field==='assistant')return el.closest('model-response [id^="model-response-message-content"]')||el;
       return el;
     };
     const remove=()=>{if(target)target.style.outline=outline||'';document.removeEventListener('pointerover',hover,true);document.removeEventListener('click',click,true);document.removeEventListener('keydown',key,true);};
@@ -129,6 +131,7 @@ $('pick').onclick=async()=>{
       }
       let candidates=[];
       const tag=el.tagName.toLowerCase();
+      if(field==='assistant'&&el.id.startsWith('model-response-message-content')&&el.closest('model-response'))candidates.push('model-response [id^="model-response-message-content"]');
       if(el.id)candidates.push('#'+CSS.escape(el.id));
       for(let attr of ['data-testid','data-role','data-message-author-role','aria-label','role','contenteditable']){
         if(el.hasAttribute(attr))candidates.push(tag+'['+attr+'="'+CSS.escape(el.getAttribute(attr))+'"]');
