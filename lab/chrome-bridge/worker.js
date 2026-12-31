@@ -42,7 +42,7 @@ async function tick(){
       if(!await chrome.permissions.contains({origins:[new URL(task.url).origin+'/*']}))throw Error('Permissão do site revogada.');
    }catch(e){failure=e.message;}
    if(!(await post('claim',{id:task.id},s.key)).ok)return;
-   if(failure){await post('result',{id:task.id,error:failure},s.key);return;}
+   if(failure){await post('result',{id:task.id,error:'Não enviado: '+failure},s.key);return;}
    await chrome.storage.local.set({pending:{id:task.id,role:task.role,url:task.url,tabId:tab.id}});
    try{
       // executeScript starts a content-world job, which reports its final result separately.
@@ -89,6 +89,9 @@ function runTask(task,selectors){
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  const visible=el=>el&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden';
  const find=sel=>Array.from(document.querySelectorAll(sel)).filter(visible);
+ const editable=el=>!el.disabled&&!el.readOnly&&el.getAttribute('aria-disabled')!=='true'&&
+   (el instanceof HTMLTextAreaElement||(el instanceof HTMLInputElement&&['text','search',''].includes(el.type||''))||el.isContentEditable);
+ const describe=el=>el.tagName?.toLowerCase()+(el.id?'#'+el.id:'')+(el.getAttribute('contenteditable')!==null?' [contenteditable='+el.getAttribute('contenteditable')+']':'');
  const val=el=>el instanceof HTMLTextAreaElement||el instanceof HTMLInputElement?el.value:el.innerText;
  const checkUrl=()=>{if(location.href!==task.url)throw Error('A aba mudou de conversa; envio interrompido.');};
  const getAssistant=()=>{
@@ -103,10 +106,11 @@ function runTask(task,selectors){
    try{
     checkUrl();
     if(find(selectors.stop).length)throw Error('A geração anterior ainda está ativa.');
-    const inputs=find(selectors.input);
-    if(inputs.length!==1)throw Error('Campo de mensagem ambíguo ou ausente. Revalide seletores.');
+    const matches=find(selectors.input);
+    const inputs=[...new Set(matches.flatMap(el=>editable(el)?[el]:Array.from(el.querySelectorAll?.('textarea,input,[contenteditable]')||[]).filter(x=>visible(x)&&editable(x))))];
+    if(inputs.length!==1)throw Error('Editor: '+matches.length+' elemento(s) visível(is), '+inputs.length+' campo(s) editável(is). Seletor: '+selectors.input+'. '+(matches.length?'Encontrado: '+matches.map(describe).join(', ')+'. ':'')+'Na extensão, selecione o campo de digitação real e valide novamente.');
     const input=inputs[0];
-    if(val(input).trim())throw Error('Há texto não enviado na caixa. Preserve seu rascunho.');
+    if(val(input).trim())throw Error('Editor '+describe(input)+' contém rascunho ('+val(input).trim().length+' caracteres). Guarde e limpe o campo; nada foi enviado.');
     const baseline=getAssistant();
     if(!baseline.count)throw Error('Nenhuma resposta anterior identificada; confirme seletor de resposta.');
     input.focus();
@@ -117,7 +121,7 @@ function runTask(task,selectors){
       input.dispatchEvent(new Event('change',{bubbles:true}));
     }else if(input.isContentEditable){
       if(!document.execCommand('insertText',false,task.text))throw Error('Editor não aceitou inserção; não foi enviado.');
-    }else throw Error('Editor desconhecido.');
+    }else throw Error('Editor deixou de ser editável. Revalide o campo de digitação.');
     await sleep(600);
     checkUrl();
     // The editor may normalize CRLF. Do not send anything else if it changes the message.
@@ -130,7 +134,8 @@ function runTask(task,selectors){
     if(sends.length!==1)throw Error('Botão de envio ausente, desabilitado ou ambíguo. Calibre o botão na extensão com o rascunho visível; nada foi enviado.');
     checkUrl();
     if(val(input).replace(/\r\n/g,'\n')!==task.text.replace(/\r\n/g,'\n')||find(selectors.stop).length)throw Error('Editor ou estado de geração mudou antes do envio.');
-    sends[0].click();sent=true;
+    sent=true; // Once the click is attempted its side effects are uncertain, even if it throws.
+    sends[0].click();
     let last='',stable=0,started=false;
     const deadline=Date.now()+480000;
     while(Date.now()<deadline){
