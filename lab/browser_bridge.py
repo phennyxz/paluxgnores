@@ -21,6 +21,10 @@ def validate_urls(urls):
             raise ValueError(f"Abra a conversa específica de {role}, não a página inicial.")
     return dict(urls)
 
+class NotSentError(RuntimeError):
+    """Confirmed failure before any attempted send click."""
+
+
 class Bridge:
     def __init__(self, timeout=600):
         self.cv=threading.Condition()
@@ -73,7 +77,9 @@ class Bridge:
                         raise RuntimeError("Tempo limite da ponte; confira a aba. Não haverá reenvio automático.")
                     self.cv.wait(remaining)
                 if self.task["state"]=="failed":
-                    raise RuntimeError("Ponte Chrome: "+self.task["error"])
+                    error=self.task["error"]
+                    kind=NotSentError if error.startswith("Não enviado: ") else RuntimeError
+                    raise kind(error)
                 return self.task["result"]
             finally:
                 self.task=None
@@ -96,7 +102,12 @@ class BrowserProvider:
         tmp.replace(file)
     def _send(self,role,text,purpose):
         self._write("browser_pending.json",{"role":role,"purpose":purpose})
-        response=self.bridge.call(role,self.urls[role],text,purpose)
+        label={"Q":"Qwen","D":"DeepSeek","G":"Gemini","C":"ChatGPT"}[role]
+        phase="configuração inicial" if purpose=="setup" else "comunicação da rodada"
+        try:
+            response=self.bridge.call(role,self.urls[role],text,purpose)
+        except RuntimeError as exc:
+            raise type(exc)(f"{label} — {phase}: {exc}") from exc
         self._write("browser_last_response.json",{"role":role,"purpose":purpose,"text":response})
         return response
     def call(self,role,messages,max_tokens):
