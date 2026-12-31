@@ -95,3 +95,7 @@ Testes simulados cobrem 200 rodadas/1.000 chamadas, isolamento, roteamento liter
 A validação agora exige exatamente um campo realmente editável, inclusive quando o seletor aponta para um contêiner com um único editor interno. Mostra o tipo/ID do elemento e o tamanho de eventual rascunho. Não é necessário deixar texto de teste no editor: se o botão de envio só aparecer depois de digitar, o worker o verifica antes de clicar. Um rascunho real nunca é apagado automaticamente.
 
 Falhas confirmadas antes do clique exibem participante, etapa e instrução de correção; o Lab mantém a rodada e permite retomar sem repetir as etapas concluídas. Falhas após tentativa de clique ou interrupções sem confirmação continuam exigindo recuperação explícita. Para instalações existentes, atualize o Lab, reinicie o servidor, recarregue a extensão em chrome://extensions e valide novamente as quatro abas. Não exclua a pasta runs.
+
+### Bridge 0.2.3 — seletores pendentes e autorização
+
+Alterações manuais nos seletores são salvas como rascunho do papel e usadas tanto na validação individual quanto na coletiva, sem substituir a autorização anterior até o clique explícito de autorizar. A extensão exibe o editor autorizado e informa se há alteração pendente. A autorização coletiva substitui as autorizações anteriores apenas pelos papéis efetivamente validados no teste atual; editar um seletor invalida a validação anterior. A validação não envia mensagem.
