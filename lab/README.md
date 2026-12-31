@@ -1,0 +1,91 @@
+# Pãluxgnores Lab
+
+Orquestrador local de experimentos multiagente. **Não modifica a gramática**, não declara nenhum léxico homologado e não é um parser. A ferramenta mantém separadas as mensagens visíveis de Qwen (Q), DeepSeek (D), Gemini (G) e ChatGPT/API OpenAI (C).
+
+## Executar
+
+1. Clone o repositório e instale Python 3.10+ (sem pacotes adicionais).
+2. No Xubuntu, execute na raiz: `bash lab/lab.sh` (ou `python3 lab/server.py`).
+3. Abra **http://127.0.0.1:8765** no navegador.
+4. O formulário vem preenchido com Mina Defender. Crie um experimento em modo **Simulação**, clique em "Uma rodada" ou "Executar / retomar". Nenhuma chamada externa é feita nesse modo. O texto fictício não constitui evidência linguística.
+5. Escolha Chrome para continuar chats existentes, ou API para novos contextos. O processo fica rodando no seu computador, e pode ser acompanhado no navegador. Pausar ou encerrar espera a chamada em andamento; não cancela cobrança já iniciada.
+
+## Modo Chrome — continuar as quatro conversas
+
+Este modo usa a extensão local Manifest V3 em `lab/chrome-bridge/`, sem copiar cookies ou senhas e sem abrir uma porta de depuração do Chrome. Usa o servidor local padrão (porta 8765).
+
+1. Execute `bash lab/lab.sh` e abra **http://127.0.0.1:8765**.
+2. No Chrome do Xubuntu, abra `chrome://extensions`, ative o modo do desenvolvedor, clique em **Carregar sem compactação** e selecione a pasta `lab/chrome-bridge`. Fixe a extensão Pãluxgnores Bridge na barra.
+3. Abra as quatro conversas existentes nas suas contas logadas. Não são necessárias chaves de APIs neste modo. Copie as URLs exatas (uma aba por URL; não use links de compartilhamento ou página inicial).
+4. No Lab, escolha **Chrome — conversas existentes**, cole as quatro URLs e defina as rodadas (até 200) e chamadas principais (até 1.000). Se houver uma mensagem D→Q anterior ainda não entregue, pode colá-la no campo próprio; caso prefira usar uma mensagem Q já pronta, use a semente. Nunca preencha ambos. Clique em **Criar experimento** (ainda não envia).
+5. No Lab, clique em **Mostrar chave da extensão**. Abra a extensão, cole a chave e clique em **Parear**. A chave é exclusiva da ponte local, não é uma chave de login. Não compartilhe. Ela fica salva no computador, em `lab/bridge.key` (arquivo ignorado pelo Git) e no armazenamento privado da extensão. Não use uma porta diferente de 8765 com a extensão.
+6. Na extensão, clique em **Validar as quatro URLs do Lab**. Autorize as permissões de site solicitadas pelo Chrome, confira a prévia de cada última resposta e clique em **Autorizar conversas validadas**. Se algum seletor não funcionar, abra a aba correspondente e selecione o papel pelo menu da extensão. Use **Selecionar elemento na página** para calibrar visualmente o editor, botão enviar, bloco de resposta ou botão parar, ou edite os seletores CSS manualmente. Valide e autorize individualmente. O código exige URL exata e aba única; embora as permissões do Chrome sejam por domínio, a extensão só atua nas conversas autorizadas. Se o site esconde o botão enviar quando o editor está vazio, pode criar um rascunho temporário para validar e apagá-lo antes de iniciar.
+7. Volte ao Lab. Execute **Uma rodada** primeiro. Cada papel recebe uma única configuração inicial separada que pede a confirmação `PRONTO` (até quatro interações extras, fora das 1.000 chamadas principais). Por padrão, os documentos não são reenviados: confirme que os chats têm a mesma versão. Marque a opção de reenvio caso necessário. Em seguida, somente as comunicações separadas do envelope JSON são roteadas para Q/D/G; C recebe também os resumos e laudos.
+8. Depois de conferir o registro, clique **Executar / retomar**. Não escreva manualmente nas abas durante a execução. Deixe o Chrome e o Python abertos. O campo rodadas define teto, não obrigação de completar todas as rodadas.
+
+As interfaces de terceiros mudam; os seletores iniciais são sugestões e o navegador real deve ser validado por você. A extensão usa somente o DOM visível da aba e as permissões concedidas; não acessa senhas, cookies, endpoints internos, raciocínio privado ou abas de outros sites. Se houver autenticação expirada, CAPTCHA, limite de uso, resposta ambígua, rascunho, falha de seletor ou tempo limite, a execução para/aguarda e **não contorna restrições do serviço**. Use somente conforme os termos dos provedores. A conclusão pela estabilidade do texto e ausência do botão parar é uma heurística, não uma garantia de resposta completa; inspecione a primeira rodada real.
+
+### Retomar após desligar
+
+Os experimentos ficam na lista **Experimentos salvos**. Selecione, abra e retome manualmente. Os checkpoints registram o estágio exato (Q, laudo Q, D, laudo D ou C) e os contextos. A extensão mantém o pareamento e as autorizações; abra as mesmas conversas no Chrome. Não é possível confirmar automaticamente o que ocorreu durante uma interrupção de comunicação. Se o estado estiver **Envio incerto**, confira a aba: recupere a resposta visível já terminada (JSON para Q/D; laudo para G/C) ou autorize explicitamente o reenvio somente se apropriado. Se a extensão também reteve tarefa interrompida, use **Esquecer tarefa local interrompida** apenas depois de confirmar que a geração cessou. Não envie duplicatas. Uma configuração inicial interrompida deve ser confirmada/repetida explicitamente, não importada como turno.
+ 
+Para uma intervenção no modo Chrome, pause e use a própria aba (registre a intervenção separadamente no relatório); o modo API permite a intervenção registrada pela interface. O Lab não injeta explicações na mensagem literal do interlocutor.
+
+## Chaves e modelos reais (modo API)
+
+Copie lab/config.example.json para lab/config.json. Os quatro endpoints utilizam o formato Chat Completions compatível com OpenAI; configure modelo e endpoint de acordo com sua conta. Os exemplos de modelos são apenas sugestões editáveis, **não correspondem necessariamente aos modelos da interface de chat**. Para Qwen, prefira o endpoint específico de seu workspace/região na Alibaba Cloud. As contas e assinaturas de chat não garantem saldo de API.
+
+Defina as chaves no ambiente do processo, sem colocá-las no código, no formulário, no repositório ou no histórico. Linux/macOS (em cada linha, leia a chave sem eco no terminal):
+
+```bash
+read -rs QWEN_API_KEY; export QWEN_API_KEY
+read -rs DEEPSEEK_API_KEY; export DEEPSEEK_API_KEY
+read -rs GEMINI_API_KEY; export GEMINI_API_KEY
+read -rs OPENAI_API_KEY; export OPENAI_API_KEY
+python3 lab/server.py
+```
+
+PowerShell 7+:
+
+```powershell
+$env:QWEN_API_KEY = Read-Host "Qwen" -MaskInput
+$env:DEEPSEEK_API_KEY = Read-Host "DeepSeek" -MaskInput
+$env:GEMINI_API_KEY = Read-Host "Gemini" -MaskInput
+$env:OPENAI_API_KEY = Read-Host "OpenAI" -MaskInput
+py lab/server.py
+```
+
+- Qwen: https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope
+- DeepSeek: https://api-docs.deepseek.com/
+- Gemini: https://ai.google.dev/gemini-api/docs/openai
+- OpenAI: https://platform.openai.com/docs/api-reference/chat
+
+No modo API, o laboratório não acessa as sessões web existentes. O modelo de cada papel será o configurado na API, com novo contexto. A opção de primeira mensagem Q permite iniciar uma nova rodada experimental a partir de texto já produzido; não reconstitui conversas anteriores. Não misture resultados das duas condições sem identificá-las.
+
+## Protocolo
+
+A cada rodada: Q → G (registro Q) → D → G (registro D) → C (auditoria). Q e D devem produzir um envelope JSON com dois campos: message (comunicação literal) e public_summary (breve resumo público de decisões, justificativas e dúvidas). D recebe somente message de Q e a documentação; Q recebe somente message de D, além do briefing inicial. G recebe exatamente os mesmos campos message que a dupla, na mesma ordem, e a documentação. C recebe também os resumos públicos separados, laudos, documentação e briefing. O operador vê ambos e pode exportar os registros. Se o envelope estiver ausente ou inválido, a execução para sem transmitir a resposta; o texto visível rejeitado fica em rejected.jsonl para inspeção. A validação estrutural não garante que o próprio modelo não escreva explicações dentro de message. Nenhum laudo é enviado à dupla. Quando houver intervenção do operador, pause. A intervenção pelo Lab está disponível no modo API/simulação.
+ 
+- Cada comunicação literal é armazenada com SHA-256, modelo, rodada, destino lógico e contagem informada pelo provedor. Campos privados de raciocínio não são requisitados nem encaminhados. O resumo público é solicitado explicitamente e nunca encaminhado ao interlocutor ou ao notário.
+- A documentação é congelada no início da execução. Manifesto inclui hashes, limites, prompts e configurações não secretas.
+- Limites: até 200 rodadas e 1.000 chamadas principais (incluindo tentativas que falham), tokens máximos solicitados por resposta e total informado pelos provedores API. O Chrome não fornece contagem de tokens neste MVP e tem quatro configurações iniciais adicionais. Verificação entre chamadas; o total pode ultrapassar o limiar na última chamada, e alguns provedores podem omitir contagens. **Não é limite monetário nem garantia de consumo máximo.** Configure orçamento no fornecedor.
+- O eco bilateral consecutivo pausa automaticamente depois da rodada. Isso é comparação literal por hash, não teste de equivalência semântica.
+- O auditor pode indicar `LAB_STATUS: COMPLETE` ou `LAB_STATUS: BLOCK` na última linha. O laboratório pausa para verificação pelo operador: não considera o jogo funcional sem teste. O envelope JSON inválido é bloqueado, mas não há detector confiável de todo texto fora do Paluk em um campo válido.
+- Não há retries automáticos. Em caso de erro, corrija credenciais/configuração (alteração de configuração exige novo processo/run) e retome se possível.
+- A execução é sequencial para facilitar reprodução. Os laudos não são juiz automático nem geram correções normativas.
+- O código produzido não é executado automaticamente; baixe o texto e inspecione-o antes de executar. A ferramenta não concede acesso ao disco ou ao shell aos modelos.
+
+## Registros e limitações
+
+lab/runs/ guarda cada execução. Exportar ZIP contém manifesto, documentos, histórico completo das entradas e respostas, eventos e intervenções. Os registros podem incluir requisitos privados; revise antes de compartilhar. Arquivos de configuração e execuções são ignorados no Git. O servidor é somente loopback (não exponha na Internet); as chaves permanecem no ambiente e são usadas apenas em HTTPS para os endpoints configurados localmente. Não configure endpoints que não controla/confia.
+
+Checkpoints permitem reabrir uma sessão gravada após fechar o servidor. A retomada é manual por segurança e chamadas de resultado incerto exigem reconciliação. A lista exibe as últimas 80 mensagens, e o ZIP preserva todas. Blocos de código cercados de D (HTML, JS, CSS, JSON, TS, SVG e Python) são extraídos com nomes gerados localmente e disponibilizados para download, sem execução. O texto original permanece no registro. Revise arquivos e relacione os nomes antes de executar.
+
+## Testes
+
+```bash
+python3 -m unittest discover -s lab -v
+node lab/test_extension.js
+```
+
+Testes simulados cobrem 200 rodadas/1.000 chamadas, isolamento, roteamento literal, pausa/retomada, recuperação incerta, validação de URLs, fila de ponte, limites, eco, JSON e tratamento de falhas. O teste Node usa DOM simulado e testa envio literal, bloqueio de rascunho e mudança de URL. A integração HTTP da ponte foi testada com respostas fictícias. Nenhuma conta real foi acessada nem API paga acionada. A extensão e os seletores precisam ser testados nas quatro interfaces reais antes de rodar sem acompanhamento.

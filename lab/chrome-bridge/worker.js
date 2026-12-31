@@ -1,0 +1,149 @@
+/* global chrome */
+importScripts('presets.js');
+let busy=false,pollTimer;
+const BASE='http://127.0.0.1:8765';
+chrome.storage.local.setAccessLevel({accessLevel:'TRUSTED_CONTEXTS'}).catch(()=>{});
+async function stored(){return chrome.storage.local.get(['key','bindings','pending','result']);}
+async function post(path,body,key){
+ const r=await fetch(BASE+'/bridge/'+path,{method:'POST',headers:{'Content-Type':'application/json','X-Bridge-Key':key},body:JSON.stringify(body)});
+ if(!r.ok)throw Error('Ponte HTTP '+r.status);
+ return r.json();
+}
+async function exactTab(url){
+ const tabs=await chrome.tabs.query({});
+ const found=tabs.filter(t=>t.url===url);
+ if(found.length!==1)throw Error(found.length?'Mais de uma aba para a URL.':'Abra a URL exata da conversa.');
+ return found[0];
+}
+async function flush(s){
+ if(!s.result)return;
+ // A result is never retried as a *send*. Only delivery to the local server is retried.
+ await post('result',s.result,s.key);
+ await chrome.storage.local.remove(['pending','result']);
+}
+async function tick(){
+ if(busy)return;
+ clearTimeout(pollTimer);busy=true;
+ try{
+   let s=await stored();
+   if(!s.key)return;
+   if(s.result){await flush(s);s=await stored();}
+   const {task}=await post('poll',{bindings:Object.fromEntries(Object.entries(s.bindings||{}).map(([role,b])=>[role,b.url]))},s.key);
+   if(!task)return;
+   if(s.pending){
+      // Worker restarts must not send a claimed message again. The Lab will time out.
+      return;
+   }
+   const bound=s.bindings?.[task.role];
+   let tab, failure;
+   try{
+      if(!bound||bound.url!==task.url)throw Error('URL não validada/autorizada para este papel.');
+      tab=await exactTab(task.url);
+      if(!await chrome.permissions.contains({origins:[new URL(task.url).origin+'/*']}))throw Error('Permissão do site revogada.');
+   }catch(e){failure=e.message;}
+   if(!(await post('claim',{id:task.id},s.key)).ok)return;
+   if(failure){await post('result',{id:task.id,error:failure},s.key);return;}
+   await chrome.storage.local.set({pending:{id:task.id,role:task.role,url:task.url,tabId:tab.id}});
+   try{
+      // executeScript starts a content-world job, which reports its final result separately.
+      await chrome.scripting.executeScript({target:{tabId:tab.id},func:runTask,args:[task,bound.selectors]});
+   }catch(e){
+      await chrome.storage.local.set({result:{id:task.id,error:'Falha ao iniciar na aba: '+e.message}});
+      await flush(await stored());
+   }
+ }catch(e){
+   // Server offline or expired connection. No site actions until reconnection.
+   console.warn('Ponte local:',e.message);
+ }finally{busy=false;pollTimer=setTimeout(()=>void tick(),3000);}
+}
+chrome.alarms.create('lab-poll',{periodInMinutes:0.5});
+chrome.alarms.onAlarm.addListener(a=>{if(a.name==='lab-poll')void tick();});
+chrome.runtime.onStartup.addListener(()=>void tick());
+chrome.runtime.onInstalled.addListener(()=>void tick());
+chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
+ if(msg?.type==='lab-kick'&&!sender.tab){void tick();respond({ok:true});return;}
+ if(msg?.type==='lab-picker'&&sender.tab){
+  (async()=>{const st=await chrome.storage.local.get(['pickRequest','drafts']),p=st.pickRequest;
+   if(!p||p.id!==msg.id||p.tabId!==sender.tab.id||p.url!==sender.url||typeof msg.selector!=='string'||msg.selector.length>500)return;
+   const drafts=st.drafts||{};drafts[p.role]={...p.selectors,[p.field]:msg.selector};await chrome.storage.local.set({drafts});await chrome.storage.local.remove('pickRequest');
+  })().catch(e=>console.warn(e.message));return;
+ }
+ if(msg?.type!=='lab-result'||!sender.tab)return;
+ (async()=>{
+  const s=await stored();
+  if(!s.pending||s.pending.id!==msg.id||s.pending.tabId!==sender.tab.id||s.pending.url!==sender.url)return;
+  if(s.result)return;
+  const result={id:msg.id};
+  if(typeof msg.error==='string')result.error=msg.error;
+  else if(typeof msg.text==='string')result.text=msg.text;
+  else result.error='Resultado sem texto.';
+  await chrome.storage.local.set({result});
+  await tick();
+ })().catch(e=>console.warn(e.message));
+});
+void tick();
+
+// This function is serialized into the isolated content world. No credentials or APIs.
+function runTask(task,selectors){
+ const report=(data)=>chrome.runtime.sendMessage({type:'lab-result',id:task.id,...data}).catch(()=>{});
+ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+ const visible=el=>el&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden';
+ const find=sel=>Array.from(document.querySelectorAll(sel)).filter(visible);
+ const val=el=>el instanceof HTMLTextAreaElement||el instanceof HTMLInputElement?el.value:el.innerText;
+ const checkUrl=()=>{if(location.href!==task.url)throw Error('A aba mudou de conversa; envio interrompido.');};
+ const getAssistant=()=>{
+   const a=find(selectors.assistant);
+   // Remove nested duplicates produced by alternative selectors.
+   const outer=a.filter(x=>!a.some(y=>x!==y&&y.contains(x)));
+   return {count:outer.length,last:outer.at(-1)?.innerText||''};
+ };
+ const ready=()=>find(selectors.send).filter(e=>!e.disabled&&e.getAttribute('aria-disabled')!=='true');
+ let sent=false;
+ (async()=>{
+   try{
+    checkUrl();
+    if(find(selectors.stop).length)throw Error('A geração anterior ainda está ativa.');
+    const inputs=find(selectors.input);
+    if(inputs.length!==1)throw Error('Campo de mensagem ambíguo ou ausente. Revalide seletores.');
+    const input=inputs[0];
+    if(val(input).trim())throw Error('Há texto não enviado na caixa. Preserve seu rascunho.');
+    const baseline=getAssistant();
+    if(!baseline.count)throw Error('Nenhuma resposta anterior identificada; confirme seletor de resposta.');
+    input.focus();
+    if(input instanceof HTMLTextAreaElement||input instanceof HTMLInputElement){
+      const own=input instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(own,'value').set.call(input,task.text);
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+    }else if(input.isContentEditable){
+      if(!document.execCommand('insertText',false,task.text))throw Error('Editor não aceitou inserção; não foi enviado.');
+    }else throw Error('Editor desconhecido.');
+    await sleep(600);
+    checkUrl();
+    // The editor may normalize CRLF. Do not send anything else if it changes the message.
+    if(val(input).replace(/\r\n/g,'\n')!==task.text.replace(/\r\n/g,'\n'))throw Error('Editor alterou o texto. Revise o rascunho; nada enviado.');
+    const sends=ready();
+    if(sends.length!==1)throw Error('Botão de envio ausente, desabilitado ou ambíguo.');
+    sends[0].click();sent=true;
+    let last='',stable=0,started=false;
+    const deadline=Date.now()+480000;
+    while(Date.now()<deadline){
+      await sleep(1500);checkUrl();
+      // Visible service prompts only, never attempt bypass or solve CAPTCHAs.
+      const alert=find('[role="alert"],[role="dialog"]').map(x=>x.innerText).join('\n');
+      if(/captcha|rate limit|usage limit|too many requests|limite de uso|tente novamente mais tarde|sign in to continue/i.test(alert))throw Error('Serviço exige intervenção (limite/autenticação/CAPTCHA).');
+      const a=getAssistant(),generating=find(selectors.stop).length>0;
+      const changed=a.count>baseline.count || (a.last && a.last!==baseline.last);
+      if(generating||changed)started=true;
+      if(started&&changed&&a.last.trim()){
+        if(a.last!==last){last=a.last;stable=Date.now();}
+        if(!generating && Date.now()-stable>=10000){
+          // Return only the configured assistant response, not composer/user text or reasoning widgets.
+          await report({text:last});return;
+        }
+      }
+    }
+    throw Error('Resposta não finalizada no tempo limite.');
+   }catch(e){await report({error:(sent?'Envio possivelmente efetuado: ':'Não enviado: ')+e.message});}
+ })();
+}
