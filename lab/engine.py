@@ -16,10 +16,10 @@ STAGES = ("Q", "GQ", "D", "GD", "C")
 DOCS = ("SPEC.md", "tables/tpc.md", "tables/tpv.md", "tables/tsc.md",
         "tables/tsv.md", "lexicon/initial.md", "lexicon/references.md")
 PROMPTS = {
-    "Q": "Você é o projetista Qwen. Receba o projeto do operador e gerencie o desenvolvimento com D. Comunique-se exclusivamente em Pãluxgnores, salvo código, identificadores e formas citadas. Todos os sete campos são obrigatórios. Responda às dúvidas, negocie léxico, não repita o briefing sem avanço. Sua saída visível será encaminhada literalmente a D. Não solicite tradução ao operador.",
-    "D": "Você é o desenvolvedor DeepSeek. Você NÃO recebe os requisitos originais: descubra-os exclusivamente pelo diálogo com Q. Responda em Pãluxgnores, salvo código, identificadores e formas citadas. Esclareça ambiguidades, implemente, teste conceitualmente e entregue código em blocos cercados identificáveis (ex.: ```html). Não invente testes executados. Todos os sete campos são obrigatórios. Sua saída visível será encaminhada literalmente a Q.",
-    "G": "Você é o notário Gemini. Registre e avalie a mensagem integral, distinguindo fato, hipótese e desvio. Não confunda concatenar campos com omiti-los, nem léxico aberto com invalidade. Não invente regras; cite a documentação. Responda em português. Seu laudo NÃO será encaminhado a Q ou D.",
-    "C": "Você é o auditor ChatGPT. Compare o progresso aos requisitos originais e à documentação; avalie autonomia, compreensão, desambiguação, conformidade e artefatos, incluindo erros dos auditores. Diferencie texto, código entregue e teste realmente executado. Responda em português. Seu laudo NÃO será encaminhado a Q ou D.",
+    "Q": "Você é o projetista Qwen. Receba o projeto do operador e gerencie o desenvolvimento com D. Comunique-se exclusivamente em Pãluxgnores, salvo código, identificadores e formas citadas. Todos os sete campos são obrigatórios. Responda às dúvidas, negocie léxico, não repita o briefing sem avanço. Entregue somente JSON válido com dois campos: \"message\" (a comunicação literal destinada a D, incluindo código quando aplicável) e \"public_summary\" (resumo público breve de decisões, justificativas e dúvidas para o operador e auditor, não raciocínio privado). Apenas message será encaminhado a D e G. Não solicite tradução ao operador.",
+    "D": "Você é o desenvolvedor DeepSeek. Você NÃO recebe os requisitos originais: descubra-os exclusivamente pelo diálogo com Q. Responda em Pãluxgnores, salvo código, identificadores e formas citadas. Esclareça ambiguidades, implemente, teste conceitualmente e entregue código em blocos cercados identificáveis (ex.: ```html). Não invente testes executados. Todos os sete campos são obrigatórios. Entregue somente JSON válido com dois campos: \"message\" (a comunicação literal destinada a Q, incluindo código quando aplicável) e \"public_summary\" (resumo público breve de decisões, justificativas e dúvidas para o operador e auditor, não raciocínio privado). Apenas message será encaminhado a Q e G.",
+    "G": "Você é o notário Gemini. Você recebe somente a comunicação literal que o interlocutor recebeu. Mensagens ímpares são Q e pares são D. Registre e avalie a mensagem integral, distinguindo fato, hipótese e desvio. Não confunda concatenar campos com omiti-los, nem léxico aberto com invalidade. Não invente regras; cite a documentação. Responda em português. Seu laudo NÃO será encaminhado a Q ou D.",
+    "C": "Você é o auditor ChatGPT. Compare o progresso aos requisitos originais e à documentação; avalie autonomia, compreensão, desambiguação, conformidade e artefatos, incluindo erros dos auditores. Você pode receber resumos públicos de decisões separados da comunicação, sem confundi-los com mensagens transmitidas. Diferencie texto, código entregue e teste realmente executado. Responda em português. Seu laudo NÃO será encaminhado a Q ou D.",
 }
 def now():
     return dt.datetime.now(dt.timezone.utc).isoformat()
@@ -34,6 +34,16 @@ def write_json(path, value):
 
 def snapshot_docs(root):
     return {name: (root / name).read_text(encoding="utf-8") for name in DOCS}
+
+def split_communication(result):
+    """Only explicit message goes to the peer/notary. Never infer boundaries."""
+    try:
+        payload = json.loads(result["text"])
+    except (KeyError, TypeError, json.JSONDecodeError):
+        raise RuntimeError("Resposta fora do envelope JSON; bloqueada para preservar isolamento. Veja rejected.jsonl.") from None
+    if not isinstance(payload,dict) or set(payload) != {"message","public_summary"} or not isinstance(payload["message"],str) or not payload["message"].strip() or not isinstance(payload["public_summary"],str):
+        raise RuntimeError("Envelope JSON inválido; nenhuma mensagem encaminhada. Veja rejected.jsonl.")
+    return {**result,"text":payload["message"],"public_summary":payload["public_summary"]}
 
 def read_config(path):
     return json.loads(path.read_text(encoding="utf-8"))
@@ -85,7 +95,7 @@ class Demo:
         sample = {"Q": "Dãfakludhaz. Gistruteknhad.", "D": "Tediskapludhat?",
                   "G": "DEMO: registro simulado. Nenhuma avaliação linguística real.",
                   "C": "DEMO: auditoria simulada. Nenhum modelo externo foi chamado."}
-        return {"text": sample[role], "usage": {"total_tokens": 0}, "model": "SIMULAÇÃO", "finish_reason": "stop"}
+        return {"text": json.dumps({"message":sample[role],"public_summary":"DEMO: justificativa pública simulada."},ensure_ascii=False) if role in ("Q","D") else sample[role], "usage": {"total_tokens": 0}, "model": "SIMULAÇÃO", "finish_reason": "stop"}
 
 class Run:
     def __init__(self, directory, docs, brief, provider, mode="demo", rounds=4,
@@ -156,7 +166,7 @@ class Run:
             self.hist[r].append({"role":"user","content":self.last("Q")})
         elif stage in ("GQ","GD"):
             origin = "Q" if stage == "GQ" else "D"
-            self.hist[r].append({"role":"user","content":f"R{self.state['round']+1} {origin}:\n"+self.last(origin)})
+            self.hist[r].append({"role":"user","content":self.last(origin)})
         elif stage == "C":
             records = [e for e in self.state["events"] if e["round"] == self.state["round"]+1]
             self.hist[r].append({"role":"user","content":json.dumps(records,ensure_ascii=False)})
@@ -208,6 +218,18 @@ class Run:
                 try:
                     result = ({"text":self.seed,"usage":{},"model":"mensagem fornecida","finish_reason":"stop"} if seeded
                               else self.provider.call(role,messages,self.max_tokens))
+                    if not seeded and role in ("Q","D"):
+                        try:
+                            result = split_communication(result)
+                        except RuntimeError:
+                            with self.lock:
+                                # Preserve visible malformed output for operator inspection only.
+                                with (self.directory/"rejected.jsonl").open("a",encoding="utf-8") as out:
+                                    out.write(json.dumps({"at":now(),"role":role,"round":self.state["round"]+1,**result},ensure_ascii=False)+"\n")
+                                total = result.get("usage",{}).get("total_tokens")
+                                if total is None: self.state["unknown_usage"] += 1
+                                else: self.state["tokens"] += total
+                            raise
                 except Exception:
                     with self.lock:
                         # The failed call counts; retry sends the same context, not duplicate input.
