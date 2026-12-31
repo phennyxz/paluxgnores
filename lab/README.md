@@ -89,3 +89,9 @@ node lab/test_extension.js
 ```
 
 Testes simulados cobrem 200 rodadas/1.000 chamadas, isolamento, roteamento literal, pausa/retomada, recuperação incerta, validação de URLs, fila de ponte, limites, eco, JSON e tratamento de falhas. O teste Node usa DOM simulado e testa envio literal, bloqueio de rascunho e mudança de URL. A integração HTTP da ponte foi testada com respostas fictícias. Nenhuma conta real foi acessada nem API paga acionada. A extensão e os seletores precisam ser testados nas quatro interfaces reais antes de rodar sem acompanhamento.
+
+### Bridge 0.2.2 — diagnóstico de editor e envio
+
+A validação agora exige exatamente um campo realmente editável, inclusive quando o seletor aponta para um contêiner com um único editor interno. Mostra o tipo/ID do elemento e o tamanho de eventual rascunho. Não é necessário deixar texto de teste no editor: se o botão de envio só aparecer depois de digitar, o worker o verifica antes de clicar. Um rascunho real nunca é apagado automaticamente.
+
+Falhas confirmadas antes do clique exibem participante, etapa e instrução de correção; o Lab mantém a rodada e permite retomar sem repetir as etapas concluídas. Falhas após tentativa de clique ou interrupções sem confirmação continuam exigindo recuperação explícita. Para instalações existentes, atualize o Lab, reinicie o servidor, recarregue a extensão em chrome://extensions e valide novamente as quatro abas. Não exclua a pasta runs.
