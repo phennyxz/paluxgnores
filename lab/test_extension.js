@@ -32,6 +32,40 @@ async function fixture({draft='',changedUrl=false,sendDelay=0,missingSend=false,
  await promise;
  return {output,clicks,messages};
 }
+// Popup fixture: typing a selector must not keep using the previously authorized one.
+async function popupFixture(){
+ const popup=fs.readFileSync(path.join(__dirname,'chrome-bridge/popup.js'),'utf8');
+ const presets=fs.readFileSync(path.join(__dirname,'chrome-bridge/presets.js'),'utf8');
+ const controls=new Proxy({}, {get:(o,k)=>o[k]??(o[k]={value:'',textContent:'',disabled:false})});
+ controls.role.value='G';
+ const urls={Q:'https://chat.qwen.ai/c/1',D:'https://chat.deepseek.com/a/chat/s/2',G:'https://gemini.google.com/app/3',C:'https://chatgpt.com/c/4'};
+ const stored={key:'test',drafts:{},bindings:Object.fromEntries(Object.entries(urls).map(([role,url])=>[role,{url,selectors:{input:'#old',send:'#send',assistant:'#response',stop:'#stop'}}]))};
+ let invalidRole=null;const scans=[];
+ const context={URL,document:{getElementById:id=>controls[id]},fetch:async()=>({ok:true,json:async()=>({urls})}),
+ chrome:{storage:{local:{get:async keys=>Object.fromEntries(keys.map(k=>[k,structuredClone(stored[k])])),set:async x=>Object.assign(stored,structuredClone(x))}},permissions:{request:async()=>true},tabs:{query:async()=>Object.entries(urls).map(([id,url])=>({id,url}))},scripting:{executeScript:async({target,args})=>{scans.push([target.tabId,args[0].input]);return [{result:{input:target.tabId===invalidRole?0:1,matches:1,editorInfo:'div',draftLength:0,send:0,assistant:1,stop:0,preview:'PRONTO'}}]}},runtime:{sendMessage:async()=>{}}}};
+ vm.createContext(context);vm.runInContext(presets+'\n'+popup,context);
+ await new Promise(r=>setImmediate(r));
+ controls.input.value='.ql-editor[contenteditable="true"]';controls.input.oninput();
+ assert.equal(stored.drafts.G.input,controls.input.value);
+ assert.equal(stored.bindings.G.selectors.input,'#old');
+ assert.match(controls['draft-status'].textContent,/pendente/);
+ await controls.scan.onclick();
+ assert.equal(scans.find(([role])=>role==='G')[1],controls.input.value);
+ await controls['authorize-all'].onclick();
+ assert.equal(stored.bindings.G.selectors.input,controls.input.value);
+ assert.equal(stored.drafts.G,undefined);
+ assert.match(controls['active-selector'].textContent,/ql-editor/);
+ await controls.scan.onclick();
+ controls.input.value='#another';controls.input.oninput();
+ assert.equal(controls['authorize-all'].disabled,true);
+ await controls['authorize-all'].onclick();
+ assert.notEqual(stored.bindings.G.selectors.input,'#another');
+ invalidRole='G';await controls.scan.onclick();await controls['authorize-all'].onclick();
+ assert.equal(stored.bindings.G,undefined);
+ assert.equal(Object.keys(stored.bindings).length,3);
+ assert.equal(stored.drafts.G.input,'#another');
+ console.log('3 regressões do popup aprovadas: seletor editado, invalidação e autorização sem papéis reprovados.');
+}
 (async()=>{
  let r=await fixture();assert.equal(r.clicks,1);assert.deepEqual(r.messages,['linha 1\nlinha 2']);
  assert.equal(r.output.text,'{"message":"Paluk","public_summary":"Resumo"}');
@@ -43,4 +77,5 @@ async function fixture({draft='',changedUrl=false,sendDelay=0,missingSend=false,
  r=await fixture({noneditable:true});assert.equal(r.clicks,0);assert.match(r.output.error,/Não enviado.*0 campo.*editável.*div#wrapper/);
  r=await fixture({clickThrows:true});assert.equal(r.clicks,1);assert.match(r.output.error,/Envio possivelmente efetuado/);
  console.log('8 cenários DOM simulados aprovados: inclui contêiner editável, editor inválido e clique incerto.');
+ await popupFixture();
 })().catch(e=>{console.error(e);process.exitCode=1;});
