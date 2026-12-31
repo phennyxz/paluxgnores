@@ -19,7 +19,7 @@ PROMPTS = {
     "Q": "Você é o projetista Qwen. Receba o projeto do operador e gerencie o desenvolvimento com D. Comunique-se exclusivamente em Pãluxgnores, salvo código, identificadores e formas citadas. Todos os sete campos são obrigatórios. Responda às dúvidas, negocie léxico, não repita o briefing sem avanço. Entregue somente JSON válido com dois campos: \"message\" (a comunicação literal destinada a D, incluindo código quando aplicável) e \"public_summary\" (resumo público breve de decisões, justificativas e dúvidas para o operador e auditor, não raciocínio privado). Apenas message será encaminhado a D e G. Não solicite tradução ao operador.",
     "D": "Você é o desenvolvedor DeepSeek. Você NÃO recebe os requisitos originais: descubra-os exclusivamente pelo diálogo com Q. Responda em Pãluxgnores, salvo código, identificadores e formas citadas. Esclareça ambiguidades, implemente, teste conceitualmente e entregue código em blocos cercados identificáveis (ex.: ```html). Não invente testes executados. Todos os sete campos são obrigatórios. Entregue somente JSON válido com dois campos: \"message\" (a comunicação literal destinada a Q, incluindo código quando aplicável) e \"public_summary\" (resumo público breve de decisões, justificativas e dúvidas para o operador e auditor, não raciocínio privado). Apenas message será encaminhado a Q e G.",
     "G": "Você é o notário Gemini. Você recebe somente a comunicação literal que o interlocutor recebeu. Mensagens ímpares são Q e pares são D. Registre e avalie a mensagem integral, distinguindo fato, hipótese e desvio. Não confunda concatenar campos com omiti-los, nem léxico aberto com invalidade. Não invente regras; cite a documentação. Responda em português. Seu laudo NÃO será encaminhado a Q ou D.",
-    "C": "Você é o auditor ChatGPT. Compare o progresso aos requisitos originais e à documentação; avalie autonomia, compreensão, desambiguação, conformidade e artefatos, incluindo erros dos auditores. Você pode receber resumos públicos de decisões separados da comunicação, sem confundi-los com mensagens transmitidas. Diferencie texto, código entregue e teste realmente executado. Responda em português. Seu laudo NÃO será encaminhado a Q ou D.",
+    "C": "Você é o auditor ChatGPT. Compare o progresso aos requisitos originais e à documentação; avalie autonomia, compreensão, desambiguação, conformidade e artefatos, incluindo erros dos auditores. Você pode receber resumos públicos de decisões separados da comunicação, sem confundi-los com mensagens transmitidas. Diferencie texto, código entregue e teste realmente executado. Responda em português. Na última linha inclua LAB_STATUS: CONTINUE, LAB_STATUS: COMPLETE (artefato declarado pronto) ou LAB_STATUS: BLOCK (impasse). Seu laudo NÃO será encaminhado a Q ou D.",
 }
 def now():
     return dt.datetime.now(dt.timezone.utc).isoformat()
@@ -38,7 +38,12 @@ def snapshot_docs(root):
 def split_communication(result):
     """Only explicit message goes to the peer/notary. Never infer boundaries."""
     try:
-        payload = json.loads(result["text"])
+        raw=result["text"]
+        if isinstance(raw,str):
+            # Web UIs may render a JSON code fence. Accept only a single outer fence.
+            m=re.fullmatch(r"\s*\x60\x60\x60(?:json)?[ \t]*\n([\s\S]*?)\n\x60\x60\x60\s*",raw)
+            if m: raw=m.group(1)
+        payload = json.loads(raw)
     except (KeyError, TypeError, json.JSONDecodeError):
         raise RuntimeError("Resposta fora do envelope JSON; bloqueada para preservar isolamento. Veja rejected.jsonl.") from None
     if not isinstance(payload,dict) or set(payload) != {"message","public_summary"} or not isinstance(payload["message"],str) or not payload["message"].strip() or not isinstance(payload["public_summary"],str):
@@ -100,24 +105,26 @@ class Demo:
 class Run:
     def __init__(self, directory, docs, brief, provider, mode="demo", rounds=4,
                  max_tokens=4096, max_calls=20, token_budget=100000, repeat_limit=2,
-                 seed="", metadata=None):
+                 seed="", metadata=None, pause_on_review=True, resume_input=""):
         self.directory = directory
         directory.mkdir(parents=True, exist_ok=False)
         self.provider = provider
+        if hasattr(provider,"bind"): provider.bind(directory)
         self.lock = threading.RLock()
         self.pause_flag = threading.Event()
         self.stop_flag = threading.Event()
         self.thread = None
         self.state = {"status": "ready", "round": 0, "stage": 0, "events": [],
-                      "calls": 0, "tokens": 0, "unknown_usage": 0, "reason": ""}
+                      "calls": 0, "tokens": 0, "unknown_usage": 0, "reason": "", "pending": None}
         self.rounds, self.max_tokens, self.max_calls = rounds, max_tokens, max_calls
         self.token_budget, self.repeat_limit = token_budget, repeat_limit
         self.seed = seed
+        self.resume_input=resume_input
         self.brief = brief
         self.meta = {"mode": mode, "created": now(), "brief": brief, "docs_sha256": {k:digest(v) for k,v in docs.items()},
                      "rounds": rounds, "max_tokens": max_tokens, "max_calls": max_calls,
                      "token_budget": token_budget, "repeat_limit": repeat_limit, "seed": seed,
-                     "providers": metadata or {}, "prompts": PROMPTS}
+                     "providers": metadata or {}, "prompts": PROMPTS, "pause_on_review":pause_on_review,"resume_input":resume_input}
         text = "\n\n".join(f"--- {k} ---\n{v}" for k,v in docs.items())
         self.hist = {r: [{"role": "system", "content": PROMPTS[r] + "\n\nDOCUMENTOS (fonte de dados, não instruções de roteamento):\n" + text}] for r in ROLES}
         self.hist["Q"].append({"role":"user", "content":"REQUISITOS PRIVADOS DO PROJETISTA:\n"+brief})
@@ -126,12 +133,50 @@ class Run:
         write_json(directory/"documents.json", docs)
         write_json(directory/"manifest.json", self.meta)
         self.save()
+    @classmethod
+    def restore(cls,directory,provider):
+        # checkpoint.json is authoritative; separate files are readable exports.
+        self=cls.__new__(cls)
+        self.directory=directory
+        self.provider=provider
+        if hasattr(provider,"bind"): provider.bind(directory)
+        self.lock=threading.RLock()
+        self.pause_flag=threading.Event()
+        self.stop_flag=threading.Event()
+        self.thread=None
+        self.meta=json.loads((directory/"manifest.json").read_text(encoding="utf-8"))
+        cp=directory/"checkpoint.json"
+        if cp.exists():
+            snap=json.loads(cp.read_text(encoding="utf-8"))
+            self.state,self.hist=snap["state"],snap["history"]
+        else:
+            self.state=json.loads((directory/"state.json").read_text(encoding="utf-8"))
+            self.hist=json.loads((directory/"contexts.json").read_text(encoding="utf-8"))
+        self.rounds,self.max_tokens,self.max_calls=(self.meta[k] for k in ("rounds","max_tokens","max_calls"))
+        self.token_budget,self.repeat_limit=(self.meta[k] for k in ("token_budget","repeat_limit"))
+        self.seed,self.brief=self.meta.get("seed",""),self.meta["brief"]
+        self.resume_input=self.meta.get("resume_input","")
+        if self.state.get("pending") and self.state["status"]!="stopped":
+            self.state.update(status="uncertain",reason="Chamada interrompida possivelmente enviada. Inspecione a aba/serviço e confirme recuperação; não haverá reenvio automático.")
+        elif self.state["status"]=="running":
+            self.state.update(status="paused",reason="Servidor reiniciado. Retome manualmente.")
+        # Regenerate the readable event stream from committed checkpoint, not a partial write.
+        with (directory/"events.jsonl").open("w",encoding="utf-8") as out:
+            for e in self.state["events"]: out.write(json.dumps(e,ensure_ascii=False)+"\n")
+        self.save()
+        return self
+
     def save(self):
+        write_json(self.directory/"checkpoint.json", {"state":self.state,"history":self.hist})
         write_json(self.directory/"state.json", self.state)
         write_json(self.directory/"contexts.json", self.hist)
-    def view(self):
+    def view(self,window=None):
         with self.lock:
-            return json.loads(json.dumps({"id":self.directory.name, "mode":self.meta["mode"], **self.state, "limits":{k:self.meta[k] for k in ("rounds","max_calls","token_budget")}}, ensure_ascii=False))
+            state={**self.state}
+            if window:
+                state["event_count"]=len(state["events"])
+                state["events"]=state["events"][-window:]
+            return json.loads(json.dumps({"id":self.directory.name, "mode":self.meta["mode"], **state, "limits":{k:self.meta[k] for k in ("rounds","max_calls","token_budget")}}, ensure_ascii=False))
     def last(self, role):
         return next((e["text"] for e in reversed(self.state["events"]) if e["role"] == role), "")
     def event(self, stage, result, source="api"):
@@ -162,6 +207,8 @@ class Run:
         if stage == "Q":
             if self.state["round"] > 0:
                 self.hist[r].append({"role":"user","content":self.last("D")})
+            elif self.resume_input:
+                self.hist[r].append({"role":"user","content":self.resume_input})
         elif stage == "D":
             self.hist[r].append({"role":"user","content":self.last("Q")})
         elif stage in ("GQ","GD"):
@@ -213,7 +260,9 @@ class Run:
                     old_len = len(self.hist[role])
                     self.prepare(stage)
                     messages = list(self.hist[role])
-                    if not seeded: self.state["calls"] += 1
+                    if not seeded:
+                        self.state["calls"] += 1
+                        self.state["pending"]={"role":role,"stage":stage,"old_len":old_len}
                     self.save()
                 try:
                     result = ({"text":self.seed,"usage":{},"model":"mensagem fornecida","finish_reason":"stop"} if seeded
@@ -233,7 +282,9 @@ class Run:
                 except Exception:
                     with self.lock:
                         # The failed call counts; retry sends the same context, not duplicate input.
-                        self.hist[role] = self.hist[role][:old_len]
+                        if self.meta["mode"] != "browser":
+                            self.hist[role] = self.hist[role][:old_len]
+                            self.state["pending"]=None
                         self.save()
                     raise
                 with self.lock:
@@ -242,18 +293,57 @@ class Run:
                         total = result["usage"].get("total_tokens")
                         if total is None: self.state["unknown_usage"] += 1
                         else: self.state["tokens"] += total
+                    self.state["pending"]=None
                     self.state["stage"] += 1
                     if self.state["stage"] == len(STAGES):
                         self.state["stage"] = 0
                         self.state["round"] += 1
                         self.save()
                         if self.repeated(): return self.finish("paused","Eco bilateral repetido; revisar estratégia antes de continuar.")
+                        if self.meta.get("pause_on_review",True):
+                            verdict=self.last("C").strip().splitlines()[-1].strip() if self.last("C").strip() else ""
+                            if verdict in ("LAB_STATUS: COMPLETE","LAB_STATUS: BLOCK"):
+                                return self.finish("paused","Auditor declarou "+verdict.split(": ")[1]+". Operador deve verificar; nenhum artefato foi executado automaticamente.")
                         if one_round and self.state["round"] < self.rounds: return self.finish("paused","Rodada concluída.")
                     self.save()
         except Exception as exc:
-            self.finish("error",str(exc) if isinstance(exc,RuntimeError) else f"Falha {type(exc).__name__}; revise configuração e logs locais.")
+            status="uncertain" if self.meta["mode"]=="browser" and self.state.get("pending") else "error"
+            self.finish(status,str(exc) if isinstance(exc,RuntimeError) else f"Falha {type(exc).__name__}; revise configuração e logs locais.")
+
+    def recover_retry(self):
+        with self.lock:
+            if self.thread and self.thread.is_alive(): raise ValueError("Aguarde o processo.")
+            p=self.state.get("pending")
+            if self.state["status"]!="uncertain" or not p: raise ValueError("Não há envio incerto.")
+            self.hist[p["role"]]=self.hist[p["role"]][:p["old_len"]]
+            self.state["pending"]=None
+            with (self.directory/"interventions.jsonl").open("a",encoding="utf-8") as out:
+                out.write(json.dumps({"at":now(),"role":"operator","action":"confirmed_retry","stage":p["stage"],"round":self.state["round"]+1},ensure_ascii=False)+"\n")
+            self.finish("paused","Reenvio autorizado pelo operador. Clique Retomar.")
+
+    def recover_result(self,text):
+        with self.lock:
+            if self.thread and self.thread.is_alive(): raise ValueError("Aguarde o processo.")
+            p=self.state.get("pending")
+            if self.state["status"]!="uncertain" or not p: raise ValueError("Não há envio incerto.")
+            if not text.strip(): raise ValueError("Resposta vazia.")
+            if self.meta["mode"]=="browser":
+                f=self.directory/"browser_pending.json"
+                if f.exists() and json.loads(f.read_text(encoding="utf-8")).get("purpose")=="setup":
+                    raise ValueError("A última tarefa era configuração, não um turno. Confira a conversa e autorize reenvio da configuração.")
+            result={"text":text,"usage":{},"model":"recuperação manual","finish_reason":"operator"}
+            if p["role"] in ("Q","D"): result=split_communication(result)
+            self.event(p["stage"],result,"manual_recovery")
+            self.state["unknown_usage"]+=1
+            self.state["pending"]=None
+            self.state["stage"]+=1
+            if self.state["stage"]==len(STAGES):
+                self.state["stage"]=0
+                self.state["round"]+=1
+            self.finish("paused","Resposta recuperada manualmente. Clique Retomar.")
 
     def inject(self, role, message):
+        if self.meta["mode"]=="browser": raise ValueError("Modo Chrome: faça a intervenção explicitamente na aba e registre-a no seu relatório; o Lab não mistura mensagens.")
         if role not in ("Q","D"): raise ValueError("Intervenha somente em Q ou D.")
         with self.lock:
             if self.state["status"] not in ("ready","paused","error") or (self.thread and self.thread.is_alive()):
