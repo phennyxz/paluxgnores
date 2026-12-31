@@ -1,4 +1,5 @@
 import tempfile
+import json
 import time
 import unittest
 from pathlib import Path
@@ -10,7 +11,7 @@ class Spy(Demo):
     def call(self,role,messages,max_tokens):
         self.calls.append((role, list(messages)))
         result=super().call(role,messages,max_tokens)
-        result["text"]=role+"_"+str(len(self.calls)) if role in ("Q","D") else "AUDIT_SECRET_"+role
+        result["text"]=json.dumps({"message":role+"_"+str(len(self.calls)), "public_summary":"PUBLIC_SUMMARY_SECRET_"+role}) if role in ("Q","D") else "AUDIT_SECRET_"+role
         result["usage"]={"total_tokens":7}
         return result
 
@@ -31,7 +32,11 @@ class Tests(unittest.TestCase):
             combined=str(messages)
             if role in ("D","G"): self.assertNotIn("SECRET_BRIEF",combined)
             if role in ("Q","D"): self.assertNotIn("AUDIT_SECRET",combined)
+            if role in ("Q","D","G"): self.assertNotIn("PUBLIC_SUMMARY_SECRET",combined)
+            if role == "C": self.assertIn("PUBLIC_SUMMARY_SECRET",combined)
+        self.assertEqual(p.calls[1][1][-1]["content"],"Q_1")
         self.assertEqual(p.calls[2][1][-1]["content"],"Q_1")
+        self.assertEqual(p.calls[3][1][-1]["content"],"D_3")
         self.assertEqual(p.calls[5][1][-1]["content"],"D_3")
     def test_step_and_resume(self):
         r=self.make(rounds=2);r.start(one_round=True);self.wait(r)
@@ -58,7 +63,7 @@ class Tests(unittest.TestCase):
         class Code(Spy):
             def call(self,role,messages,max_tokens):
                 result=super().call(role,messages,max_tokens)
-                if role=="D": result["text"]="```html ../../unsafe.html\n<h1>demo</h1>\n```"
+                if role=="D": result["text"]=json.dumps({"message":"```html ../../unsafe.html\n<h1>demo</h1>\n```","public_summary":"summary"})
                 return result
         r=self.make(Code(),rounds=1);r.start();self.wait(r)
         e=next(e for e in r.state["events"] if e["role"]=="D")
@@ -66,6 +71,17 @@ class Tests(unittest.TestCase):
         name=e["artifacts"][0]["name"]
         self.assertNotIn("..",name)
         self.assertEqual((r.directory/"artifacts"/name).read_text(),"<h1>demo</h1>\n")
+    def test_malformed_message_is_not_routed(self):
+        class Bad(Spy):
+            def call(self,role,messages,max_tokens):
+                result=super().call(role,messages,max_tokens)
+                if role=="Q": result["text"]="plaintext with visible analysis"
+                return result
+        p=Bad();r=self.make(p);r.start();self.wait(r)
+        self.assertEqual(r.state["status"],"error")
+        self.assertEqual(r.state["events"],[])
+        self.assertEqual(len(p.calls),1)
+        self.assertTrue((r.directory/"rejected.jsonl").exists())
     def test_failed_call_preserves_history(self):
         class F(Spy):
             def call(self,role,messages,max_tokens):
