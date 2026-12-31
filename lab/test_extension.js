@@ -2,19 +2,20 @@
 const assert=require('node:assert/strict'), fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const worker=fs.readFileSync(path.join(__dirname,'chrome-bridge/worker.js'),'utf8');
 const fn=worker.slice(worker.indexOf('function runTask('));
-async function fixture({draft='',changedUrl=false,sendDelay=0,missingSend=false}={}){
+async function fixture({draft='',changedUrl=false,sendDelay=0,missingSend=false,wrapper=false,noneditable=false,clickThrows=false}={}){
  let time=0, clicks=0, generated=false, output, resolveReport;
  const promise=new Promise(resolve=>resolveReport=resolve);
- class Element { constructor(text=''){this.innerText=text;this.disabled=false} getClientRects(){return [1]} getAttribute(){return null} contains(other){return other===this} focus(){} dispatchEvent(){}}
+ class Element { constructor(text=''){this.innerText=text;this.disabled=false} getClientRects(){return [1]} getAttribute(){return null} querySelectorAll(){return []} contains(other){return other===this} focus(){} dispatchEvent(){}}
  class Textarea extends Element{get value(){return this._v||''}set value(v){this._v=v}}
  class Input extends Element{}
- const input=new Textarea();input.value=draft;
+ const input=new Textarea();input.value=draft;input.tagName='TEXTAREA';input.id='actual-editor';
+ const container=new Element();container.tagName='DIV';container.id='wrapper';container.querySelectorAll=()=>noneditable?[]:[input];
  const send=new Element();
  const old=new Element('previous answer'),reply=new Element('{"message":"Paluk","public_summary":"Resumo"}'),stop=new Element();
  const messages=[];
- send.click=()=>{clicks++;messages.push(input.value);input.value='';generated=true;};
+ send.click=()=>{clicks++;messages.push(input.value);input.value='';generated=true;if(clickThrows)throw Error('click interrupted');};
  const doc={querySelectorAll(sel){
-  if(sel==='#editor')return [input];
+  if(sel==='#editor')return [wrapper||noneditable?container:input];
   if(sel==='#send')return !missingSend&&time>=sendDelay?[send]:[];
   if(sel==='#assistant')return generated&&time>3000?[old,reply]:[old];
   if(sel==='#stop')return generated&&time<=3000?[stop]:[];
@@ -38,5 +39,8 @@ async function fixture({draft='',changedUrl=false,sendDelay=0,missingSend=false}
  r=await fixture({changedUrl:true});assert.equal(r.clicks,0);assert.match(r.output.error,/mudou/);
  r=await fixture({sendDelay:1800});assert.equal(r.clicks,1);
  r=await fixture({missingSend:true});assert.equal(r.clicks,0);assert.match(r.output.error,/Botão de envio/);
- console.log('5 cenários DOM simulados aprovados, incluindo botão tardio e ausente.');
+ r=await fixture({wrapper:true});assert.equal(r.clicks,1);assert.deepEqual(r.messages,['linha 1\nlinha 2']);
+ r=await fixture({noneditable:true});assert.equal(r.clicks,0);assert.match(r.output.error,/Não enviado.*0 campo.*editável.*div#wrapper/);
+ r=await fixture({clickThrows:true});assert.equal(r.clicks,1);assert.match(r.output.error,/Envio possivelmente efetuado/);
+ console.log('8 cenários DOM simulados aprovados: inclui contêiner editável, editor inválido e clique incerto.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
