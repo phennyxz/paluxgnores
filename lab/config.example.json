@@ -1,0 +1,8 @@
+{
+  "providers": {
+    "Q": {"endpoint": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions", "model": "qwen-plus", "key_env": "QWEN_API_KEY"},
+    "D": {"endpoint": "https://api.deepseek.com/chat/completions", "model": "deepseek-flash", "key_env": "DEEPSEEK_API_KEY"},
+    "G": {"endpoint": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "model": "gemini-2.5-flash", "key_env": "GEMINI_API_KEY"},
+    "C": {"endpoint": "https://api.openai.com/v1/chat/completions", "model": "gpt-4.1-mini", "key_env": "OPENAI_API_KEY", "token_field": "max_completion_tokens"}
+  }
+}
