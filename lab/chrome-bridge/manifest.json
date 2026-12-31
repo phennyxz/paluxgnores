@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Pãluxgnores Bridge",
+  "version": "0.2.0",
+  "description": "Ponte local para quatro conversas explicitamente autorizadas.",
+  "permissions": ["storage", "scripting", "alarms"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "optional_host_permissions": [
+    "https://chat.qwen.ai/*", "https://chat.qwenlm.ai/*",
+    "https://chat.deepseek.com/*", "https://gemini.google.com/*", "https://chatgpt.com/*"
+  ],
+  "background": {"service_worker": "worker.js"},
+  "action": {"default_popup": "popup.html"}
+}
