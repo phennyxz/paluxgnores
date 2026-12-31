@@ -1,9 +1,22 @@
 /* global chrome,PRESETS,LABELS */
 const $=id=>document.getElementById(id), FIELDS=['input','send','assistant','stop'];
-let verified=null, verifiedAll={}, bindings={},drafts={};
+let verified=null, verifiedAll={}, bindings={},drafts={}, scanGeneration=0;
 const hosts={Q:['chat.qwen.ai','chat.qwenlm.ai'],D:['chat.deepseek.com'],G:['gemini.google.com'],C:['chatgpt.com']};
 function status(t){$('status').textContent=t;}
 function reset(){verified=null;$('authorize').disabled=true;}
+function invalidateScan(){scanGeneration++;verifiedAll={};$('authorize-all').disabled=true;}
+function showBinding(){
+ const role=$('role').value, active=bindings[role]?.selectors;
+ $('active-selector').textContent=active?'Editor autorizado: '+active.input:'Nenhum editor autorizado para '+LABELS[role]+'.';
+ $('draft-status').textContent=drafts[role]?'Alteração pendente: valide e autorize para aplicar.':'';
+}
+function updateDraft(){
+ const role=$('role').value, sel=selectors();
+ drafts[role]=sel;
+ reset();invalidateScan();showBinding();
+ chrome.storage.local.set({drafts:{...drafts}}).catch(e=>status('Falha ao salvar rascunho de seletor: '+e.message));
+}
+
 async function display(){
  const s=await chrome.storage.local.get(['key','bindings','drafts']);
  bindings=s.bindings||{};drafts=s.drafts||{};$('key').value=s.key||'';
@@ -34,8 +47,8 @@ function inspectTab(s){
  return {input:editors.length,matches:matches.length,editorInfo:(el?describe(el):matches.map(describe).join(', '))||'Nenhum elemento encontrado',draftLength,send:nodes('send').length,assistant:responses.length,stop:nodes('stop').length,preview:(responses.at(-1)?.innerText||'').slice(0,800)};
 }
 function selectors(){return Object.fromEntries(FIELDS.map(k=>[k,$(k).value.trim()]));}
-function loadRole(){let r=$('role').value;for(const k of FIELDS)$(k).value=(drafts[r]||bindings[r]?.selectors||PRESETS[r])[k];reset();$('preview').textContent=bindings[r]?.url||'';}
-$('role').onchange=loadRole;for(const k of FIELDS)$(k).oninput=reset;
+function loadRole(){let r=$('role').value;for(const k of FIELDS)$(k).value=(drafts[r]||bindings[r]?.selectors||PRESETS[r])[k];reset();showBinding();$('preview').textContent=bindings[r]?.url||'';}
+$('role').onchange=loadRole;for(const k of FIELDS)$(k).oninput=updateDraft;
 $('pair').onclick=async()=>{
  try{
   let key=$('key').value.trim();if(!key)throw Error('Informe a chave.');
@@ -46,7 +59,7 @@ $('pair').onclick=async()=>{
  }catch(e){status(e.message);}
 };
 $('scan').onclick=async()=>{
- verifiedAll={};$('authorize-all').disabled=true;
+ invalidateScan();const generation=scanGeneration;
  try{
   const granted=await chrome.permissions.request({origins:Object.values(hosts).flat().map(x=>'https://'+x+'/*')});
   if(!granted)throw Error('Permissões não concedidas.');
@@ -63,22 +76,26 @@ $('scan').onclick=async()=>{
     const matches=tabs.filter(t=>t.url===url);if(matches.length!==1)throw Error('Abra exatamente uma aba com esta conversa.');
     const sel=drafts[role]||bindings[role]?.selectors||PRESETS[role];
     const [res]=await chrome.scripting.executeScript({target:{tabId:matches[0].id},func:inspectTab,args:[sel]});
+    if(generation!==scanGeneration)return;
     const d=res.result;
     const check=validationReport(d);
     if(!check.ok)throw Error(check.counts+' — '+check.issues+'. Valide individualmente.');
-    verifiedAll[role]={url,selectors:sel};lines.push(LABELS[role]+' ✓ '+check.counts+(check.deferred?' — botão de envio será verificado após digitar, antes de clicar.':'')+' · '+d.editorInfo+'\n'+d.preview);
+    verifiedAll[role]={url,selectors:sel};lines.push(LABELS[role]+' ✓ '+check.counts+(check.deferred?' — botão de envio será verificado após digitar, antes de clicar.':'')+' · '+d.editorInfo+'\nEditor testado: '+sel.input+'\n'+d.preview);
    }catch(e){lines.push(LABELS[role]+' — '+e.message);}
   }
+  if(generation!==scanGeneration)return;
   $('scan-preview').textContent=lines.join('\n\n');$('authorize-all').disabled=!Object.keys(verifiedAll).length;
-  status('Confira as prévias. Só as conversas validadas serão autorizadas.');
+  status('Confira as prévias. Autorizar aplica somente os '+Object.keys(verifiedAll).length+' papéis validados neste teste; os demais precisam de nova validação.');
  }catch(e){status(e.message);}
 };
 $('authorize-all').onclick=async()=>{
+ const generation=scanGeneration;
  const s=await chrome.storage.local.get(['pending']);
  if(s.pending){status('Há tarefa pendente.');return;}
- bindings={...bindings,...verifiedAll};
+ if(generation!==scanGeneration||!Object.keys(verifiedAll).length)return;
+ bindings={...verifiedAll};
  for(const r of Object.keys(verifiedAll))delete drafts[r];
- await chrome.storage.local.set({bindings,drafts});verifiedAll={};$('authorize-all').disabled=true;
+ await chrome.storage.local.set({bindings,drafts});invalidateScan();showBinding();
  status('Autorizado. '+Object.keys(bindings).length+'/4 papéis.');
  chrome.runtime.sendMessage({type:'lab-kick'});
 };
@@ -130,7 +147,7 @@ $('pick').onclick=async()=>{
 $('probe').onclick=async()=>{
  reset();
  try{
-  const role=$('role').value,sel=selectors();
+  const role=$('role').value,sel=selectors(), generation=scanGeneration;
   if(FIELDS.some(k=>!sel[k]))throw Error('Preencha todos os seletores.');
   // Explicit user consent grants host access, never cookie access.
   const granted=await chrome.permissions.request({origins:hosts[role].map(x=>'https://'+x+'/*')});
@@ -139,6 +156,7 @@ $('probe').onclick=async()=>{
   const url=tab?.url, parsed=new URL(url);
   if(!hosts[role].includes(parsed.hostname)||parsed.protocol!=='https:')throw Error('Abra a conversa ativa do papel selecionado.');
   const [res]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:inspectTab,args:[sel]});
+  if(generation!==scanGeneration||role!==$('role').value)return;
   const data=res.result;
   $('preview').textContent='URL: '+url+'\nEditor: '+data.input+' · Enviar: '+data.send+' · Respostas: '+data.assistant+' · Gerando: '+data.stop+'\nElemento: '+data.editorInfo+' · rascunho: '+data.draftLength+' caracteres\n\nPrévia:\n'+data.preview;
   const check=validationReport(data);
@@ -148,10 +166,12 @@ $('probe').onclick=async()=>{
 };
 $('authorize').onclick=async()=>{
  if(!verified)return;
+ const selected=verified;
  const s=await chrome.storage.local.get(['pending']);
  if(s.pending){status('Há tarefa pendente. Aguarde ou resolva no Lab.');return;}
- bindings[verified.role]={url:verified.url,selectors:verified.selectors};
- delete drafts[verified.role];await chrome.storage.local.set({bindings,drafts});reset();status('Autorizado. '+Object.keys(bindings).length+'/4 papéis.');
+ if(verified!==selected)return;
+ bindings[selected.role]={url:selected.url,selectors:selected.selectors};
+ delete drafts[selected.role];await chrome.storage.local.set({bindings,drafts});reset();invalidateScan();showBinding();status('Autorizado. '+Object.keys(bindings).length+'/4 papéis.');
  chrome.runtime.sendMessage({type:'lab-kick'});
 };
 $('clear').onclick=async()=>{
