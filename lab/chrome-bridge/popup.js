@@ -9,6 +9,15 @@ async function display(){
  bindings=s.bindings||{};drafts=s.drafts||{};$('key').value=s.key||'';
  loadRole();status(s.key?'Pareado; autorizações: '+Object.keys(bindings).map(k=>LABELS[k]).join(', '):'Não pareado.');
 }
+function validationReport(d){
+ const issues=[];
+ if(d.input!==1)issues.push('editor '+d.input+' (esperado 1)');
+ if(d.send>1)issues.push('envio '+d.send+' (ambíguo)');
+ if(d.assistant<1||!d.preview.trim())issues.push('resposta '+d.assistant+' (nenhum texto)');
+ if(d.stop)issues.push('geração '+d.stop+' (aguarde)');
+ const counts='editor='+d.input+' · envio='+d.send+' · respostas='+d.assistant+' · gerando='+d.stop;
+ return {ok:issues.length===0,counts,issues:issues.join('; '),deferred:d.send===0};
+}
 function selectors(){return Object.fromEntries(FIELDS.map(k=>[k,$(k).value.trim()]));}
 function loadRole(){let r=$('role').value;for(const k of FIELDS)$(k).value=(drafts[r]||bindings[r]?.selectors||PRESETS[r])[k];reset();$('preview').textContent=bindings[r]?.url||'';}
 $('role').onchange=loadRole;for(const k of FIELDS)$(k).oninput=reset;
@@ -45,8 +54,9 @@ $('scan').onclick=async()=>{
      return {input:nodes('input').length,send:nodes('send').length,assistant:responses.length,stop:nodes('stop').length,preview:(responses.at(-1)?.innerText||'').slice(0,250)};
     },args:[sel]});
     const d=res.result;
-    if(d.input!==1||d.send!==1||d.assistant<1||d.stop)throw Error('Seletores precisam de ajuste ou conversa ocupada. Valide individualmente.');
-    verifiedAll[role]={url,selectors:sel};lines.push(LABELS[role]+' ✓ '+d.preview);
+    const check=validationReport(d);
+    if(!check.ok)throw Error(check.counts+' — '+check.issues+'. Valide individualmente.');
+    verifiedAll[role]={url,selectors:sel};lines.push(LABELS[role]+' ✓ '+check.counts+(check.deferred?' — botão de envio será verificado após digitar, antes de clicar.':'')+'\n'+d.preview);
    }catch(e){lines.push(LABELS[role]+' — '+e.message);}
   }
   $('scan-preview').textContent=lines.join('\n\n');$('authorize-all').disabled=!Object.keys(verifiedAll).length;
@@ -74,7 +84,13 @@ $('pick').onclick=async()=>{
   await chrome.storage.local.set({pickRequest:{id,role,field,tabId:tab.id,url:tab.url,selectors:selectors()}});
   await chrome.scripting.executeScript({target:{tabId:tab.id},func:(id,field)=>{
     let target=null,outline=null;
-    const choose=e=>e.shiftKey?e.target.parentElement:e.target;
+    const choose=e=>{
+      const el=e.shiftKey?e.target.parentElement:e.target;
+      if(!el?.closest)return el;
+      if(field==='send'||field==='stop')return el.closest('button,[role="button"]')||el;
+      if(field==='input')return el.closest('textarea,input,[contenteditable="true"]')||el;
+      return el;
+    };
     const remove=()=>{if(target)target.style.outline=outline||'';document.removeEventListener('pointerover',hover,true);document.removeEventListener('click',click,true);document.removeEventListener('keydown',key,true);};
     const hover=e=>{if(target)target.style.outline=outline||'';target=choose(e);if(!target?.style)return;outline=target.style.outline;target.style.outline='3px solid #29c17a';};
     const key=e=>{if(e.key==='Escape'){remove();e.stopPropagation();}};
@@ -117,8 +133,9 @@ $('probe').onclick=async()=>{
   },args:[sel]});
   const data=res.result;
   $('preview').textContent='URL: '+url+'\nEditor: '+data.input+' · Enviar: '+data.send+' · Respostas: '+data.assistant+' · Gerando: '+data.stop+'\n\nPrévia:\n'+data.preview;
-  if(data.input!==1||data.send!==1||data.assistant<1||data.stop)throw Error('Seletores não confirmados ou chat ainda ocupado; ajuste e valide novamente.');
-  verified={role,url,selectors:sel};$('authorize').disabled=false;status('Confira a prévia antes de autorizar.');
+  const check=validationReport(data);
+  if(!check.ok)throw Error(check.issues+'. Ajuste e valide novamente.');
+  verified={role,url,selectors:sel};$('authorize').disabled=false;status(check.deferred?'Confira a prévia. O envio será verificado após digitar, antes de clicar.':'Confira a prévia antes de autorizar.');
  }catch(e){status(e.message);}
 };
 $('authorize').onclick=async()=>{
