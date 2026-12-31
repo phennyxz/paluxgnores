@@ -10,6 +10,7 @@ import urllib.request
 import urllib.error
 from pathlib import Path
 from urllib.parse import urlsplit
+from browser_bridge import NotSentError
 
 ROLES = ("Q", "D", "G", "C")
 STAGES = ("Q", "GQ", "D", "GD", "C")
@@ -157,7 +158,8 @@ class Run:
         self.seed,self.brief=self.meta.get("seed",""),self.meta["brief"]
         self.resume_input=self.meta.get("resume_input","")
         if self.state.get("pending") and self.state["status"]!="stopped":
-            self.state.update(status="uncertain",reason="Chamada interrompida possivelmente enviada. Inspecione a aba/serviço e confirme recuperação; não haverá reenvio automático.")
+            if self.state["status"]!="uncertain":
+                self.state.update(status="uncertain",reason="Chamada interrompida possivelmente enviada. Inspecione a aba/serviço e confirme recuperação; não haverá reenvio automático.")
         elif self.state["status"]=="running":
             self.state.update(status="paused",reason="Servidor reiniciado. Retome manualmente.")
         # Regenerate the readable event stream from committed checkpoint, not a partial write.
@@ -279,10 +281,10 @@ class Run:
                                 if total is None: self.state["unknown_usage"] += 1
                                 else: self.state["tokens"] += total
                             raise
-                except Exception:
+                except Exception as exc:
                     with self.lock:
-                        # The failed call counts; retry sends the same context, not duplicate input.
-                        if self.meta["mode"] != "browser":
+                        # A confirmed pre-click failure rolls back the unsent input; a possible send never does.
+                        if self.meta["mode"] != "browser" or isinstance(exc,NotSentError):
                             self.hist[role] = self.hist[role][:old_len]
                             self.state["pending"]=None
                         self.save()
@@ -308,7 +310,11 @@ class Run:
                     self.save()
         except Exception as exc:
             status="uncertain" if self.meta["mode"]=="browser" and self.state.get("pending") else "error"
-            self.finish(status,str(exc) if isinstance(exc,RuntimeError) else f"Falha {type(exc).__name__}; revise configuração e logs locais.")
+            label={"Q":"Qwen","GQ":"Gemini (laudo Qwen)","D":"DeepSeek","GD":"Gemini (laudo DeepSeek)","C":"ChatGPT"}[STAGES[self.state["stage"]]]
+            reason=str(exc) if isinstance(exc,RuntimeError) else f"Falha {type(exc).__name__}; revise configuração e logs locais."
+            if isinstance(exc,NotSentError):
+                reason+=" Corrija na extensão e clique Uma rodada ou Executar / retomar. A etapa anterior permanece registrada."
+            self.finish(status,f"Rodada {self.state['round']+1} · {label} — {reason}")
 
     def recover_retry(self):
         with self.lock:
