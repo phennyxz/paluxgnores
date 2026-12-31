@@ -5,7 +5,7 @@ import time
 import unittest
 from pathlib import Path
 from engine import Run, Demo, split_communication
-from browser_bridge import Bridge, BrowserProvider, validate_urls
+from browser_bridge import Bridge, BrowserProvider, NotSentError, validate_urls
 
 URLS={"Q":"https://chat.qwen.ai/c/one","D":"https://chat.deepseek.com/a/chat/s/two","G":"https://gemini.google.com/app/three","C":"https://chatgpt.com/c/four"}
 
@@ -82,6 +82,29 @@ class TestBrowser(unittest.TestCase):
             self.assertEqual(restored.last("Q"),"RECOVERED")
             restored.start();restored.thread.join(4)
             self.assertEqual(restored.state["status"],"finished")
+    def test_preclick_failure_resumes_without_repeating_qwen(self):
+        class FailOnce(FakeBridge):
+            failed=False
+            def call(self,role,url,text,purpose):
+                if role=="G" and purpose=="turn" and not self.failed:
+                    self.failed=True
+                    raise NotSentError("Não enviado: editor inválido")
+                return super().call(role,url,text,purpose)
+        with tempfile.TemporaryDirectory() as tmp:
+            fake=FailOnce()
+            r=Run(Path(tmp)/"run",{},"brief",BrowserProvider(fake,URLS),mode="browser",rounds=1)
+            r.start();r.thread.join(4)
+            self.assertEqual(r.state["status"],"error")
+            self.assertIsNone(r.state["pending"])
+            self.assertEqual(r.state["stage"],1)
+            self.assertIn("Gemini",r.state["reason"])
+            self.assertIn("comunicação da rodada",r.state["reason"])
+            self.assertEqual(len(r.state["events"]),1)
+            r.start();r.thread.join(4)
+            self.assertEqual(r.state["status"],"finished")
+            self.assertEqual(len([x for x in fake.calls if x[0]=="Q" and x[3]=="turn"]),1)
+            self.assertEqual(len([x for x in fake.calls if x[0]=="G" and x[3]=="setup"]),1)
+
     def test_fenced_json(self):
         r=split_communication({"text":"```json\n{\"message\":\"exato\",\"public_summary\":\"privado do canal\"}\n```"})
         self.assertEqual(r["text"],"exato")
