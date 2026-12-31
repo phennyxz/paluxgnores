@@ -122,8 +122,14 @@ function runTask(task,selectors){
     checkUrl();
     // The editor may normalize CRLF. Do not send anything else if it changes the message.
     if(val(input).replace(/\r\n/g,'\n')!==task.text.replace(/\r\n/g,'\n'))throw Error('Editor alterou o texto. Revise o rascunho; nada enviado.');
-    const sends=ready();
-    if(sends.length!==1)throw Error('Botão de envio ausente, desabilitado ou ambíguo.');
+    // Some sites replace the voice control with Send only after input is entered.
+    let sends=ready();
+    for(let attempt=0;!sends.length&&attempt<20;attempt++){
+      await sleep(250);checkUrl();sends=ready();
+    }
+    if(sends.length!==1)throw Error('Botão de envio ausente, desabilitado ou ambíguo. Calibre o botão na extensão com o rascunho visível; nada foi enviado.');
+    checkUrl();
+    if(val(input).replace(/\r\n/g,'\n')!==task.text.replace(/\r\n/g,'\n')||find(selectors.stop).length)throw Error('Editor ou estado de geração mudou antes do envio.');
     sends[0].click();sent=true;
     let last='',stable=0,started=false;
     const deadline=Date.now()+480000;
