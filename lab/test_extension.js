@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'), fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const worker=fs.readFileSync(path.join(__dirname,'chrome-bridge/worker.js'),'utf8');
 const fn=worker.slice(worker.indexOf('function runTask('));
-async function fixture({draft='',changedUrl=false}={}){
+async function fixture({draft='',changedUrl=false,sendDelay=0,missingSend=false}={}){
  let time=0, clicks=0, generated=false, output, resolveReport;
  const promise=new Promise(resolve=>resolveReport=resolve);
  class Element { constructor(text=''){this.innerText=text;this.disabled=false} getClientRects(){return [1]} getAttribute(){return null} contains(other){return other===this} focus(){} dispatchEvent(){}}
@@ -15,7 +15,7 @@ async function fixture({draft='',changedUrl=false}={}){
  send.click=()=>{clicks++;messages.push(input.value);input.value='';generated=true;};
  const doc={querySelectorAll(sel){
   if(sel==='#editor')return [input];
-  if(sel==='#send')return [send];
+  if(sel==='#send')return !missingSend&&time>=sendDelay?[send]:[];
   if(sel==='#assistant')return generated&&time>3000?[old,reply]:[old];
   if(sel==='#stop')return generated&&time<=3000?[stop]:[];
   return [];
@@ -36,5 +36,7 @@ async function fixture({draft='',changedUrl=false}={}){
  assert.equal(r.output.text,'{"message":"Paluk","public_summary":"Resumo"}');
  r=await fixture({draft:'rascunho'});assert.equal(r.clicks,0);assert.match(r.output.error,/rascunho/);
  r=await fixture({changedUrl:true});assert.equal(r.clicks,0);assert.match(r.output.error,/mudou/);
- console.log('3 cenários DOM simulados aprovados: envio literal, rascunho preservado, URL diferente bloqueada.');
+ r=await fixture({sendDelay:1800});assert.equal(r.clicks,1);
+ r=await fixture({missingSend:true});assert.equal(r.clicks,0);assert.match(r.output.error,/Botão de envio/);
+ console.log('5 cenários DOM simulados aprovados, incluindo botão tardio e ausente.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
