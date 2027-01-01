@@ -131,4 +131,26 @@ for(const [role,cls] of [['Q','qwen-markdown'],['D','ds-markdown']]){
  assert.equal(f.d.control(role,stale,'send',q).element,b);
  assert.equal(f.d.assistant(role,stale).last,'ready');
 }
-console.log('Detector compartilhado: 31 asserções passaram (C/G/Q/D, ambiguidade, voz, troca de estado, turno, seletor inválido e fallback).');
+// Regression based on the actual ChatGPT structure inspected by the operator:
+// generated class names are deliberately arbitrary; the response attributes
+// persist across messages and the identity changes for a new message.
+const observed=(id,children)=>e('div',{'dir':'auto',class:'random-class','data-dil-response':'','data-dil-message-id':id,'data-direction':'col'},'',children);
+const observedOld=observed('old-observed',[e('p',{},'Parágrafo inicial'),e('div',{class:'prose'},'Bloco intermediário'),e('p',{},'Parágrafo final')]);
+const unrelated=e('div',{'data-dil-message-id':'user-id'},'Texto que não pertence à resposta');
+const observedWrap=e('div',{'data-markdown-copy':'contents'},'',[observedOld]);
+const cActual=fixture([unrelated,observedWrap,e('form',{},'',[e('div',{contenteditable:'true','aria-label':'Trabalhe com o ChatGPT',role:'textbox'})])]);
+const observedBaseline=cActual.d.assistant('C',stale);
+assert.equal(observedBaseline.count,1);
+assert.equal(observedBaseline.key,'old-observed');
+assert.equal(observedBaseline.last,'Parágrafo inicial\nBloco intermediário\nParágrafo final');
+assert.equal(cActual.d.inspect('C',stale).preview,observedBaseline.last);
+const observedNext=observed('new-observed',[e('p',{},'Resposta seguinte')]);
+cActual.body.append(observedNext);
+assert.equal(cActual.d.isNew(observedBaseline,cActual.d.assistant('C',stale)),true);
+assert.equal(cActual.d.assistant('C',stale).last,'Resposta seguinte');
+cActual.body.remove(observedWrap);
+assert.equal(cActual.d.isNew(observedBaseline,cActual.d.assistant('C',stale)),true);
+cActual.body.remove(observedNext);
+cActual.body.append(observed('old-observed',[e('p',{},'Mesmo turno remontado')]));
+assert.equal(cActual.d.isNew(observedBaseline,cActual.d.assistant('C',stale)),false);
+console.log('Detector compartilhado: 39 asserções passaram (inclui 8 regressões do padrão de resposta ChatGPT observado pelo operador).');

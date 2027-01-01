@@ -28,7 +28,7 @@ async function display(){
   await chrome.storage.local.set({drafts,legacyDrafts,detectorVersion:3});
  }
  diagnostics=s.diagnostic||'';$('diagnostic').textContent=diagnostics;
- loadRole();status(s.key?'Pareado; autorizações 0.3.0: '+Object.values(bindings).filter(b=>b.detectorVersion===3).length+'/4. Valide as URLs do Lab.':'Não pareado.');
+ loadRole();status(s.key?'Pareado; autorizações 0.3.x: '+Object.values(bindings).filter(b=>b.detectorVersion===3).length+'/4. Valide as URLs do Lab.':'Não pareado.');
 }
 function validationReport(d){
  const issues=[];
@@ -139,7 +139,7 @@ $('pick').onclick=async()=>{
       if(!el?.closest)return el;
       if(field==='send'||field==='stop')return el.closest('button,[role="button"]')||el;
       if(field==='input')return el.closest('textarea,input,[contenteditable="true"],[contenteditable="plaintext-only"]')||el;
-      if(field==='assistant')return el.closest('model-response [id^="model-response-message-content"],model-response message-content,[data-message-author-role="assistant"] .markdown,[data-role="assistant"] .markdown,.qwen-markdown,.ds-markdown,[data-message-author-role="assistant"],[data-role="assistant"],model-response')||el;
+      if(field==='assistant')return el.closest('[data-dil-response][data-dil-message-id],model-response [id^="model-response-message-content"],model-response message-content,[data-message-author-role="assistant"] .markdown,[data-role="assistant"] .markdown,.qwen-markdown,.ds-markdown,[data-message-author-role="assistant"],[data-role="assistant"],model-response')||el;
       return el;
     };
     const remove=()=>{if(target)target.style.outline=outline||'';document.removeEventListener('pointerover',hover,true);document.removeEventListener('click',click,true);document.removeEventListener('keydown',key,true);};
@@ -153,6 +153,7 @@ $('pick').onclick=async()=>{
       }
       let candidates=[];
       const tag=el.tagName.toLowerCase();
+      if(field==='assistant'&&el.matches('[data-dil-response][data-dil-message-id]'))candidates.push('[data-dil-response][data-dil-message-id]');
       if(field==='assistant'&&el.id.startsWith('model-response-message-content')&&el.closest('model-response'))candidates.push('model-response [id^="model-response-message-content"]');
       if(field==='assistant'&&el.closest('[data-message-author-role="assistant"]')&&el.matches('.markdown'))candidates.push('[data-message-author-role="assistant"] .markdown');
       if(field==='assistant'&&el.closest('model-response')&&el.matches('message-content'))candidates.push('model-response message-content');

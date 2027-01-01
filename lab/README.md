@@ -130,3 +130,7 @@ node lab/test_extension.js
 ```
 
 O primeiro exercita o detector compartilhado em DOMs sintéticos dos quatro papéis; o segundo simula a máquina de estados de envio/recepção e a configuração do popup. São testes de regressão, não homologação das interfaces reais. O protocolo E02 e o servidor de orquestração não mudaram.
+
+### Bridge 0.3.1 — resposta do ChatGPT observada no navegador do operador
+
+A validação 0.3.0 reconheceu o campo de entrada do ChatGPT, mas não encontrou nenhum turno de resposta. A inspeção visual do DOM fornecida pelo operador mostrou que a resposta completa usa um contêiner com dois atributos específicos, em vez das classes e marcadores de turno usados pelas interfaces anteriores. O detector agora reconhece esse par observado, extrai a resposta completa sem depender das classes geradas e utiliza a identidade da mensagem para distinguir respostas sucessivas e remontagens do mesmo turno. A seleção visual também prefere os atributos estáveis do contêiner, sem fixar o ID individual da mensagem. As alternativas anteriores continuam disponíveis. Foram adicionadas oito asserções de regressão baseadas nessa estrutura. Ainda é necessário validar o envio e a recepção de uma rodada na interface real. Recarregue a extensão e valide as quatro URLs novamente; não é necessário apagar os experimentos salvos.

@@ -37,7 +37,7 @@ async function tick(){
    const bound=s.bindings?.[task.role];
    let tab, failure;
    try{
-      if(!bound||bound.url!==task.url||bound.detectorVersion!==3)throw Error('URL não validada/autorizada na Bridge 0.3.0 para este papel. Valide novamente.');
+      if(!bound||bound.url!==task.url||bound.detectorVersion!==3)throw Error('URL não validada/autorizada na Bridge 0.3.x para este papel. Valide novamente.');
       tab=await exactTab(task.url);
       if(!await chrome.permissions.contains({origins:[new URL(task.url).origin+'/*']}))throw Error('Permissão do site revogada.');
    }catch(e){failure=e.message;}

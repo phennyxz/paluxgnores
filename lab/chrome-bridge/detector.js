@@ -1,15 +1,17 @@
 // Shared DOM detector, loaded in the extension's isolated world only.
 // Never reads network data, hidden reasoning, cookies or site application state.
 (() => {
+ // Observed in the user's actual ChatGPT response DOM (31 Dec 2026).
+ const chatgptResponse='[data-dil-response][data-dil-message-id]';
  const profiles={
-  C:{roots:'[data-message-author-role="assistant"],[data-role="assistant"],[data-author="assistant"],[data-turn="assistant"],[data-author-role="assistant"]',content:'.markdown,.markdown-new,.prose,[data-testid="assistant-message-content"],[data-testid="message-content"],[data-message-content]',edit:'#prompt-textarea,[data-testid="prompt-textarea"],.ProseMirror[contenteditable]',scope:'form,[data-testid*="composer"],[id*="composer"]'},
+  C:{roots:chatgptResponse+',[data-message-author-role="assistant"],[data-role="assistant"],[data-author="assistant"],[data-turn="assistant"],[data-author-role="assistant"]',content:chatgptResponse+',.markdown,.markdown-new,.prose,[data-testid="assistant-message-content"],[data-testid="message-content"],[data-message-content]',edit:'#prompt-textarea,[data-testid="prompt-textarea"],.ProseMirror[contenteditable]',scope:'form,[data-testid*="composer"],[id*="composer"]'},
   G:{roots:'model-response,[data-message-author-role="assistant"],[data-role="assistant"]',content:'[id^="model-response-message-content"],message-content,.model-response-text,.markdown',edit:'rich-textarea [contenteditable],.ql-editor[contenteditable]',scope:'input-area,rich-textarea,form,[class*="input-area"]'},
   Q:{roots:'[data-role="assistant"],[data-message-author-role="assistant"]',content:'.markdown,.qwen-markdown',edit:'textarea,[contenteditable][role="textbox"]',scope:'form,[class*="composer"],[class*="chat-input"]'},
   D:{roots:'[data-role="assistant"],[data-message-author-role="assistant"]',content:'.ds-markdown,.markdown',edit:'#chat-input,textarea.ds-scroll-area,textarea[placeholder]',scope:'form,[class*="composer"],[class*="chat-input"]'}
  };
  const thoughts='details,model-thoughts,[data-testid*="thinking"],[data-testid*="reasoning"],[data-role="reasoning"],[aria-label="Thinking"]';
  const user='[data-message-author-role="user"],[data-role="user"],[data-author="user"],user-query';
- const noEditor='[role="dialog"],[role="search"],[data-message-author-role],model-response,user-query';
+ const noEditor='[role="dialog"],[role="search"],[data-message-author-role],model-response,user-query,'+chatgptResponse;
  const buttons='button,[role="button"],input[type="submit"]';
  const query=(root,sel)=>{try{return sel?Array.from(root.querySelectorAll(sel)):[]}catch{return []}};
  const visible=e=>!!e&&e.getClientRects().length>0&&!e.closest?.('[hidden],[inert],[aria-hidden="true"]')&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none';
@@ -100,7 +102,7 @@
   }
   return rank(scored,80);
  }
- const key=e=>e&&(attr(e,'data-message-id')||attr(e,'data-turn-id')||attr(e,'data-response-id')||e.id||'');
+ const key=e=>e&&(attr(e,'data-message-id')||attr(e,'data-dil-message-id')||attr(e,'data-turn-id')||attr(e,'data-response-id')||e.id||'');
  const clean=e=>!e.closest?.(thoughts+','+user);
  function assistant(role,s={}){
   const p=profiles[role];if(!p)return {count:0,last:'',roots:[],keys:[],anchor:null};
@@ -120,7 +122,10 @@
   if(root){
    // Prefer narrowly scoped provider content over a manually selected
    // surrounding turn (which can include action labels or thinking UI).
-   const known=outer(find(p.content,root).filter(x=>clean(x)&&!query(x,thoughts).length));
+   const observed=role==='C'?(matches(root,chatgptResponse)?[root]:outer(find(chatgptResponse,root))):[];
+   // The observed response container is the full rendered answer. Prefer
+   // that container to incidental prose fragments nested in its content.
+   const known=observed.length?observed:outer(find(p.content,root).filter(x=>clean(x)&&!query(x,thoughts).length));
    const selected=outer(hints.filter(x=>root.contains(x)&&x!==root));
    blocks=known.length?known:selected;
    if(!blocks.length&&method==='bloco de resposta calibrado'&&!query(root,buttons).length)blocks=[root];
