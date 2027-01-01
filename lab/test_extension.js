@@ -35,8 +35,23 @@ async function fixture({draft='',changedUrl=false,sendDelay=0,missingSend=false,
   if(sel==='#stop')return generated&&time<=(longGeneration?20000:3000)?[stop]:[];
   return [];
  }};
+ const detector={
+  editor(){return {element:noneditable?null:input};},
+  control(r,s,field){const e=doc.querySelectorAll(field==='send'?'#send':'#stop');return {element:e[0]||null,ambiguous:false};},
+  assistant(){
+   if(fixedResponse)return {count:0,last:'',roots:[],keys:[]};
+   const nodes=doc.querySelectorAll('#assistant').filter(x=>!x.thought);
+   const grouped=['C','G'].includes(actualRole),roots=grouped?doc.querySelectorAll('model-response'):nodes;
+   const anchor=roots.at(-1),last=grouped?nodes.filter(x=>anchor?.contains(x)).map(x=>x.innerText).join('\n'):anchor?.innerText||'';
+   return {count:roots.length,anchor,roots,keys:[],last};
+  },
+  isNew(b,a){return a.count>b.count&&!b.roots.includes(a.anchor);},
+  busy(){return !!doc.querySelectorAll('#stop').length;},
+  value(el){return quill?el.innerText:el.value;},find:s=>doc.querySelectorAll(s),friendly:()=>noneditable?'div#wrapper':'editor',
+  inspect:()=>({diagnostic:'fixture'})
+ };
  const context={document:doc,location:{href:changedUrl?'https://chat.qwen.ai/c/other':'https://chat.qwen.ai/c/test'},getComputedStyle:()=>({visibility:'visible'}),
-    HTMLTextAreaElement:Textarea,HTMLInputElement:Input,Event:class {},
+    HTMLTextAreaElement:Textarea,HTMLInputElement:Input,Event:class {},PalukDetect:detector,
     Date:{now:()=>time},setTimeout:(cb,ms)=>{time+=ms;queueMicrotask(cb)},
     chrome:{runtime:{sendMessage:async r=>{output=r;resolveReport()}}},
     task:{id:'id',role:actualRole,url:'https://chat.qwen.ai/c/test',text:message},
@@ -53,12 +68,13 @@ async function popupFixture(){
  const controls=new Proxy({}, {get:(o,k)=>o[k]??(o[k]={value:'',textContent:'',disabled:false})});
  controls.role.value='G';
  const urls={Q:'https://chat.qwen.ai/c/1',D:'https://chat.deepseek.com/a/chat/s/2',G:'https://gemini.google.com/app/3',C:'https://chatgpt.com/c/4'};
- const stored={key:'test',drafts:{},bindings:Object.fromEntries(Object.entries(urls).map(([role,url])=>[role,{url,selectors:{input:'#old',send:'#send',assistant:'#response',stop:'#stop'}}]))};
+ const stored={key:'test',drafts:{G:{input:'#stale-draft'},C:{input:'#stale-draft'}},bindings:Object.fromEntries(Object.entries(urls).map(([role,url])=>[role,{url,selectors:{input:'#old',send:'#send',assistant:'#response',stop:'#stop'}}]))};
  let invalidRole=null;const scans=[];
  const context={URL,document:{getElementById:id=>controls[id]},fetch:async()=>({ok:true,json:async()=>({urls})}),
- chrome:{storage:{local:{get:async keys=>Object.fromEntries(keys.map(k=>[k,structuredClone(stored[k])])),set:async x=>Object.assign(stored,structuredClone(x))}},permissions:{request:async()=>true},tabs:{query:async()=>Object.entries(urls).map(([id,url])=>({id,url}))},scripting:{executeScript:async({target,args})=>{scans.push([target.tabId,args[0].input]);return [{result:{input:target.tabId===invalidRole?0:1,matches:1,editorInfo:'div',draftLength:0,send:0,assistant:1,stop:0,preview:'PRONTO'}}]}},runtime:{sendMessage:async()=>{}}}};
+ chrome:{storage:{local:{get:async keys=>Object.fromEntries(keys.map(k=>[k,structuredClone(stored[k])])),set:async x=>Object.assign(stored,structuredClone(x))}},permissions:{request:async()=>true},tabs:{query:async()=>Object.entries(urls).map(([id,url])=>({id,url}))},scripting:{executeScript:async({target,args,files})=>{if(files)return [];scans.push([target.tabId,args[0].input]);return [{result:{input:target.tabId===invalidRole?0:1,matches:1,editorInfo:'div',draftLength:0,send:0,assistant:1,stop:0,preview:'PRONTO'}}]}},runtime:{sendMessage:async()=>{}}}};
  vm.createContext(context);vm.runInContext(presets+'\n'+popup,context);
  await new Promise(r=>setImmediate(r));
+ assert.equal(stored.detectorVersion,3);assert.equal(stored.legacyDrafts.G.input,'#stale-draft');assert.equal(stored.drafts.G,undefined);
  controls.input.value='.ql-editor[contenteditable="true"]';controls.input.oninput();
  assert.equal(stored.drafts.G.input,controls.input.value);
  assert.equal(stored.bindings.G.selectors.input,'#old');
@@ -93,13 +109,13 @@ async function popupFixture(){
  r=await fixture({sendDelay:1800});assert.equal(r.clicks,1);
  r=await fixture({missingSend:true});assert.equal(r.clicks,0);assert.match(r.output.error,/Botão de envio/);
  r=await fixture({wrapper:true});assert.equal(r.clicks,1);assert.deepEqual(r.messages,['linha 1\nlinha 2']);
- r=await fixture({noneditable:true});assert.equal(r.clicks,0);assert.match(r.output.error,/Não enviado.*0 campo.*editável.*div#wrapper/);
+ r=await fixture({noneditable:true});assert.equal(r.clicks,0);assert.match(r.output.error,/Não enviado.*Editor não identificado/);
  r=await fixture({clickThrows:true});assert.equal(r.clicks,1);assert.match(r.output.error,/Envio possivelmente efetuado/);
  r=await fixture({quill:true});assert.equal(r.clicks,1);assert.deepEqual(r.messages,['linha 1\nlinha 2']);
  r=await fixture({quill:true,message:'Pãluxgnores  α\n\nlinha 3\n'});assert.equal(r.clicks,1);assert.deepEqual(r.messages,['Pãluxgnores  α\n\nlinha 3\n']);
  r=await fixture({quill:true,alter:true});assert.equal(r.clicks,0);assert.match(r.output.error,/Editor alterou/);
- r=await fixture({quill:true,lateAlter:true,sendDelay:1800});assert.equal(r.clicks,0);assert.match(r.output.error,/mudou antes do envio/);
- r=await fixture({fixedResponse:true});assert.equal(r.clicks,0);assert.match(r.output.error,/mensagem antiga/);
+ r=await fixture({quill:true,lateAlter:true,sendDelay:1800});assert.equal(r.clicks,0);assert.match(r.output.error,/mudou antes do envio|alterou o texto/);
+ r=await fixture({fixedResponse:true});assert.equal(r.clicks,0);assert.match(r.output.error,/Nenhuma resposta anterior/);
  for(const role of ['G','C']){
   r=await fixture({role,oldMutation:true});assert.equal(r.clicks,1);assert.match(r.output.error,/tempo limite/);
   r=await fixture({role,repeat:true});assert.equal(r.output.text,'previous answer');
