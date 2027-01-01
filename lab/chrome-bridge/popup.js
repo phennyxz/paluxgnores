@@ -34,7 +34,7 @@ function validationReport(d){
  return {ok:issues.length===0,counts,issues:issues.join('; '),deferred:d.send===0};
 }
 // Serialized into the tab; no access to the text of a draft outside its length.
-function inspectTab(s){
+function inspectTab(s,role){
  const visible=el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden';
  const nodes=key=>Array.from(document.querySelectorAll(s[key])).filter(visible);
  const editable=el=>!el.disabled&&!el.readOnly&&el.getAttribute('aria-disabled')!=='true'&&
@@ -44,12 +44,21 @@ function inspectTab(s){
  const el=editors.length===1?editors[0]:null;
  const describe=el=>el.tagName.toLowerCase()+(el.id?'#'+el.id:'')+(el.getAttribute('contenteditable')!==null?' [contenteditable='+el.getAttribute('contenteditable')+']':'');
  const draftLength=el?('value' in el?el.value:el.innerText||'').trim().length:0;
- let responses=nodes('assistant');responses=responses.filter(x=>!responses.some(y=>x!==y&&y.contains(x)));
- return {fixedResponse:/#model-response-message-content[\w-]+/.test(s.assistant),input:editors.length,matches:matches.length,editorInfo:(el?describe(el):matches.map(describe).join(', '))||'Nenhum elemento encontrado',draftLength,send:nodes('send').length,assistant:responses.length,stop:nodes('stop').length,preview:(responses.at(-1)?.innerText||'').slice(0,800)};
+ let responses=nodes('assistant'),responseCount;
+ const rootSelector=role==='G'?'model-response':role==='C'?'[data-message-author-role="assistant"]':null;
+ if(rootSelector){
+   const roots=Array.from(document.querySelectorAll(rootSelector)).filter(visible);
+   const root=roots.at(-1);
+   responseCount=roots.length;
+   responses=responses.filter(x=>root&&root.contains(x)&&!x.closest('details,[data-testid*="thinking"],[data-testid*="reasoning"],model-thoughts'));
+ }
+ responses=responses.filter(x=>!responses.some(y=>x!==y&&y.contains(x)));
+ return {fixedResponse:/#model-response-message-content[\w-]+/.test(s.assistant),input:editors.length,matches:matches.length,editorInfo:(el?describe(el):matches.map(describe).join(', '))||'Nenhum elemento encontrado',draftLength,send:nodes('send').length,assistant:responseCount??responses.length,stop:nodes('stop').length,preview:(rootSelector?responses.map(x=>x.innerText||'').join('\n'):responses.at(-1)?.innerText||'').slice(0,800)};
 }
 function selectors(){return Object.fromEntries(FIELDS.map(k=>[k,$(k).value.trim()]));}
 function loadRole(){let r=$('role').value;for(const k of FIELDS)$(k).value=(drafts[r]||bindings[r]?.selectors||PRESETS[r])[k];reset();showBinding();$('preview').textContent=bindings[r]?.url||'';}
 $('role').onchange=loadRole;for(const k of FIELDS)$(k).oninput=updateDraft;
+$('reset-presets').onclick=()=>{for(const k of FIELDS)$(k).value=PRESETS[$('role').value][k];updateDraft();status('Seletores padrão restaurados como rascunho. Valide e autorize.');};
 $('pair').onclick=async()=>{
  try{
   let key=$('key').value.trim();if(!key)throw Error('Informe a chave.');
@@ -75,8 +84,9 @@ $('scan').onclick=async()=>{
     const url=urls[role];if(!url)throw Error('Defina a URL no Lab e crie o experimento.');
     if(!hosts[role].includes(new URL(url).hostname))throw Error('Origem incorreta.');
     const matches=tabs.filter(t=>t.url===url);if(matches.length!==1)throw Error('Abra exatamente uma aba com esta conversa.');
-    const sel=drafts[role]||bindings[role]?.selectors||PRESETS[role];
-    const [res]=await chrome.scripting.executeScript({target:{tabId:matches[0].id},func:inspectTab,args:[sel]});
+    const bound=bindings[role];
+    const sel=drafts[role]||(bound&&(bound.url===url||!['G','C'].includes(role))?bound.selectors:PRESETS[role]);
+    const [res]=await chrome.scripting.executeScript({target:{tabId:matches[0].id},func:inspectTab,args:[sel,role]});
     if(generation!==scanGeneration)return;
     const d=res.result;
     const check=validationReport(d);
@@ -117,7 +127,7 @@ $('pick').onclick=async()=>{
       if(!el?.closest)return el;
       if(field==='send'||field==='stop')return el.closest('button,[role="button"]')||el;
       if(field==='input')return el.closest('textarea,input,[contenteditable="true"],[contenteditable="plaintext-only"]')||el;
-      if(field==='assistant')return el.closest('model-response [id^="model-response-message-content"]')||el;
+      if(field==='assistant')return el.closest('model-response [id^="model-response-message-content"], [data-message-author-role="assistant"] .markdown')||el;
       return el;
     };
     const remove=()=>{if(target)target.style.outline=outline||'';document.removeEventListener('pointerover',hover,true);document.removeEventListener('click',click,true);document.removeEventListener('keydown',key,true);};
@@ -132,7 +142,8 @@ $('pick').onclick=async()=>{
       let candidates=[];
       const tag=el.tagName.toLowerCase();
       if(field==='assistant'&&el.id.startsWith('model-response-message-content')&&el.closest('model-response'))candidates.push('model-response [id^="model-response-message-content"]');
-      if(el.id)candidates.push('#'+CSS.escape(el.id));
+      if(field==='assistant'&&el.closest('[data-message-author-role="assistant"]')&&el.matches('.markdown'))candidates.push('[data-message-author-role="assistant"] .markdown');
+      if(el.id&&field!=='assistant')candidates.push('#'+CSS.escape(el.id));
       for(let attr of ['data-testid','data-role','data-message-author-role','aria-label','role','contenteditable']){
         if(el.hasAttribute(attr))candidates.push(tag+'['+attr+'="'+CSS.escape(el.getAttribute(attr))+'"]');
       }
@@ -158,7 +169,7 @@ $('probe').onclick=async()=>{
   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
   const url=tab?.url, parsed=new URL(url);
   if(!hosts[role].includes(parsed.hostname)||parsed.protocol!=='https:')throw Error('Abra a conversa ativa do papel selecionado.');
-  const [res]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:inspectTab,args:[sel]});
+  const [res]=await chrome.scripting.executeScript({target:{tabId:tab.id},func:inspectTab,args:[sel,role]});
   if(generation!==scanGeneration||role!==$('role').value)return;
   const data=res.result;
   $('preview').textContent='URL: '+url+'\nEditor: '+data.input+' · Enviar: '+data.send+' · Respostas: '+data.assistant+' · Gerando: '+data.stop+'\nElemento: '+data.editorInfo+' · rascunho: '+data.draftLength+' caracteres\n\nPrévia:\n'+data.preview;
@@ -188,3 +199,4 @@ $('disconnect').onclick=async()=>{
  await display();
 };
 display();
+

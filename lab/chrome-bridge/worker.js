@@ -94,11 +94,11 @@ function runTask(task,selectors){
  const describe=el=>el.tagName?.toLowerCase()+(el.id?'#'+el.id:'')+(el.getAttribute('contenteditable')!==null?' [contenteditable='+el.getAttribute('contenteditable')+']':'');
  const val=el=>el instanceof HTMLTextAreaElement||el instanceof HTMLInputElement?el.value:el.innerText;
  // Quill exposes paragraph layout via innerText (often double newlines).
- // Recover logical lines only from a known, plain Quill DOM; do not trim
+ // Recover logical lines only from a known, plain rich-text DOM; do not trim
  // whitespace, fold Unicode, or accept arbitrary changed text.
  const normalize=t=>t.replace(/\r\n/g,'\n');
- const quillText=el=>{
-   if(!el.matches?.('.ql-editor[contenteditable]'))return null;
+ const richText=el=>{
+   if(!el.matches?.('.ql-editor[contenteditable],#prompt-textarea.ProseMirror[contenteditable]'))return null;
    const inline=node=>{
      if(node.nodeType===3)return node.nodeValue;
      if(node.nodeType!==1||!['SPAN','B','STRONG','I','EM','U','S','CODE','A'].includes(node.tagName))return null;
@@ -117,14 +117,23 @@ function runTask(task,selectors){
  const matchesText=(el,text)=>{
    const expected=normalize(text);
    if(normalize(val(el))===expected)return true;
-   const logical=quillText(el);
+   const logical=richText(el);
    return logical!==null&&normalize(logical)===expected&&
      normalize(val(el)).replace(/\n/g,'')===expected.replace(/\n/g,'');
  };
  const checkUrl=()=>{if(location.href!==task.url)throw Error('A aba mudou de conversa; envio interrompido.');};
  const getAssistant=()=>{
-   const a=find(selectors.assistant);
-   // Remove nested duplicates produced by alternative selectors.
+   let a=find(selectors.assistant);
+   const rootSelector=task.role==='G'?'model-response':task.role==='C'?'[data-message-author-role="assistant"]':null;
+   if(rootSelector){
+     // Count turns, not markdown fragments. Never read a previous turn while
+     // the newest assistant turn is present but has no final content yet.
+     const roots=find(rootSelector);
+     const root=roots.at(-1);
+     a=a.filter(x=>root&&root.contains(x)&&!x.closest('details,[data-testid*="thinking"],[data-testid*="reasoning"],model-thoughts'));
+     const outer=a.filter(x=>!a.some(y=>x!==y&&y.contains(x)));
+     return {count:roots.length,last:outer.map(x=>x.innerText||'').join('\n'),anchor:root};
+   }
    const outer=a.filter(x=>!a.some(y=>x!==y&&y.contains(x)));
    return {count:outer.length,last:outer.at(-1)?.innerText||''};
  };
@@ -142,7 +151,7 @@ function runTask(task,selectors){
     if(task.role==='G'&&/#model-response-message-content[\w-]+/.test(selectors.assistant))
       throw Error('Seletor de resposta aponta para uma mensagem antiga do Gemini. Use model-response [id^="model-response-message-content"], valide e autorize novamente.');
     const baseline=getAssistant();
-    if(!baseline.count)throw Error('Nenhuma resposta anterior identificada; confirme seletor de resposta.');
+    if(!baseline.count||!baseline.last.trim())throw Error('Nenhuma resposta anterior identificada; confirme seletor de resposta.');
     input.focus();
     if(input instanceof HTMLTextAreaElement||input instanceof HTMLInputElement){
       const own=input instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
@@ -165,7 +174,7 @@ function runTask(task,selectors){
     if(!matchesText(input,task.text)||find(selectors.stop).length)throw Error('Editor ou estado de geração mudou antes do envio.');
     sent=true; // Once the click is attempted its side effects are uncertain, even if it throws.
     sends[0].click();
-    let last='',stable=0,started=false;
+    let last='',stable=0,started=false,lastAnchor=null;
     const deadline=Date.now()+480000;
     while(Date.now()<deadline){
       await sleep(1500);checkUrl();
@@ -173,17 +182,23 @@ function runTask(task,selectors){
       const alert=find('[role="alert"],[role="dialog"]').map(x=>x.innerText).join('\n');
       if(/captcha|rate limit|usage limit|too many requests|limite de uso|tente novamente mais tarde|sign in to continue/i.test(alert))throw Error('Serviço exige intervenção (limite/autenticação/CAPTCHA).');
       const a=getAssistant(),generating=find(selectors.stop).length>0;
-      const changed=a.count>baseline.count || (a.last && a.last!==baseline.last);
+      const grouped=task.role==='G'||task.role==='C';
+      const changed=grouped
+        ? a.count>baseline.count&&a.anchor!==baseline.anchor
+        : a.count>baseline.count || (a.last && a.last!==baseline.last);
       if(generating||changed)started=true;
       if(started&&changed&&a.last.trim()){
-        if(a.last!==last){last=a.last;stable=Date.now();}
+        // Stability starts only after the stop control disappears; a long
+        // reasoning/streaming pause must not count as completed output.
+        if(generating||a.last!==last||!stable||(grouped&&a.anchor!==lastAnchor)){last=a.last;lastAnchor=a.anchor;stable=generating?0:Date.now();}
         if(!generating && Date.now()-stable>=10000){
           // Return only the configured assistant response, not composer/user text or reasoning widgets.
           await report({text:last});return;
         }
-      }
+      }else{stable=0;last='';lastAnchor=null;}
     }
     throw Error('Resposta não finalizada no tempo limite.');
    }catch(e){await report({error:(sent?'Envio possivelmente efetuado: ':'Não enviado: ')+e.message});}
  })();
 }
+

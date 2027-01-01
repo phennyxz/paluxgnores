@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Pãluxgnores Bridge",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Ponte local para quatro conversas explicitamente autorizadas.",
   "permissions": ["storage", "scripting", "alarms"],
   "host_permissions": ["http://127.0.0.1/*"],
