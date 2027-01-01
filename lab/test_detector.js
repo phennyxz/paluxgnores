@@ -131,6 +131,18 @@ for(const [role,cls] of [['Q','qwen-markdown'],['D','ds-markdown']]){
  assert.equal(f.d.control(role,stale,'send',q).element,b);
  assert.equal(f.d.assistant(role,stale).last,'ready');
 }
+// DeepSeek/Qwen can expose localized labels. They must remain semantic and
+// must not be confused with a stop control.
+const zhInput=e('textarea',{placeholder:'Message DeepSeek'});
+const zhSend=e('button',{'aria-label':'发送'});
+const zhStop=e('button',{'aria-label':'停止'});
+const zhForm=e('form',{},'',[zhInput,zhSend]);
+const zh=fixture([e('div',{class:'ds-markdown'},'ready'),zhForm]);
+assert.equal(zh.d.editor('D',{}).element,zhInput);
+assert.equal(zh.d.control('D',{},'send',zhInput).element,zhSend);
+zhForm.remove(zhSend);zhForm.append(zhStop);
+assert.equal(zh.d.control('D',{},'send',zhInput).element,null);
+assert.equal(zh.d.control('D',{},'stop',zhInput).element,zhStop);
 // Regression based on the actual ChatGPT structure inspected by the operator:
 // generated class names are deliberately arbitrary; the response attributes
 // persist across messages and the identity changes for a new message.
@@ -153,4 +165,4 @@ assert.equal(cActual.d.isNew(observedBaseline,cActual.d.assistant('C',stale)),tr
 cActual.body.remove(observedNext);
 cActual.body.append(observed('old-observed',[e('p',{},'Mesmo turno remontado')]));
 assert.equal(cActual.d.isNew(observedBaseline,cActual.d.assistant('C',stale)),false);
-console.log('Detector compartilhado: 39 asserções passaram (inclui 8 regressões do padrão de resposta ChatGPT observado pelo operador).');
+console.log('Detector compartilhado: regressões passaram (inclui ChatGPT observado e controles localizados de Qwen/DeepSeek).');

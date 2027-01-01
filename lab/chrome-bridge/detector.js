@@ -28,8 +28,10 @@
  const normalize=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[_-]/g,' ');
  const editingLabel=/\b(prompt|message|mensagem|ask|pergunt|digite|type|escrev|chat|convers|gemini|deepseek|qwen)\w*/i;
  const otherEditor=/\b(search|buscar|pesquis|filter|filtro|rename|renome|title|titulo)\w*/i;
- const sendWords=/\b(send|submit|enviar|envie|enviar mensagem|enviar pedido)\b/i;
- const stopWords=/\b(stop|parar|interromper|interrompa|cancel generation|cancelar geracao)\b/i;
+ // Providers may localize these labels. Keep the vocabulary narrow: a generic
+ // unlabeled button is still rejected unless the operator calibrated it.
+ const sendWords=/\b(send|submit|enviar|envie|enviar mensagem|enviar pedido)\b|发送|送出/i;
+ const stopWords=/\b(stop|parar|interromper|interrompa|cancel generation|cancelar geracao)\b|停止|取消生成/i;
  const otherControl=/\b(voice|audio|microphone|microfone|voz|record|gravar|dictat|ditado|attach|anex|upload|carregar|share|compartilh|copy|copiar|search|pesquis|regenerate|regener|retry|repetir|scroll|rolar|read aloud|ler em voz|edit|editar|menu)\w*/i;
  function rank(items,threshold,margin=15){
   const list=items.sort((a,b)=>b.score-a.score);
@@ -76,12 +78,12 @@
    const primary=normalize([attr(el,'aria-label'),attr(el,'title'),attr(el,'data-tooltip'),attr(el,'mattooltip'),(el.innerText||'').trim().slice(0,50)].filter(Boolean).join(' '));
    const shared=el.id==='composer-submit-button';
    const metadata=normalize([attr(el,'data-testid'),shared?'':el.id||'',attr(el,'name')].join(' '));
-   const icon=normalize(query(el,'mat-icon,[data-mat-icon-name],[data-icon]').map(x=>attr(x,'data-mat-icon-name')||attr(x,'data-icon')||x.innerText||'').join(' '));
+   const icon=normalize(query(el,'mat-icon,[data-mat-icon-name],[data-icon],[aria-label]').map(x=>attr(x,'data-mat-icon-name')||attr(x,'data-icon')||attr(x,'aria-label')||x.innerText||'').join(' '));
    const semanticLabel=primary+' '+icon;
    const hasAction=sendWords.test(semanticLabel)||stopWords.test(semanticLabel)||otherControl.test(semanticLabel)||/^(arrow upward|arrow up)$/.test(icon);
    const label=hasAction?semanticLabel:metadata+' '+semanticLabel;
-   const send=sendWords.test(label)||/^(send|arrow upward|arrow up)$/.test(icon);
-   const stop=stopWords.test(label)||/^(stop|stop circle|stop square)$/.test(icon);
+   const send=sendWords.test(label)||/^(send|arrow upward|arrow up|发送|送出)$/.test(icon);
+   const stop=stopWords.test(label)||/^(stop|stop circle|stop square|停止|取消生成)$/.test(icon);
    // A changing composer button must never be confused with voice or stop.
    if(otherControl.test(label)||(field==='send'&&stop)||(field==='stop'&&send))continue;
    const semantic=field==='send'?send:stop;
