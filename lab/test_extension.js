@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'), fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const worker=fs.readFileSync(path.join(__dirname,'chrome-bridge/worker.js'),'utf8');
 const fn=worker.slice(worker.indexOf('function runTask('));
-async function fixture({draft='',changedUrl=false,sendDelay=0,missingSend=false,wrapper=false,noneditable=false,clickThrows=false,quill=false,alter=false,lateAlter=false,fixedResponse=false,role=null,oldMutation=false,repeat=false,multi=false,longGeneration=false,thinking=false,message="linha 1\nlinha 2"}={}){
+async function fixture({draft='',changedUrl=false,sendDelay=0,missingSend=false,wrapper=false,noneditable=false,clickThrows=false,quill=false,alter=false,lateAlter=false,fixedResponse=false,role=null,oldMutation=false,repeat=false,multi=false,longGeneration=false,thinking=false,delayedJson=0,invalidJson=false,fencedJson=false,purpose='turn',message="linha 1\nlinha 2"}={}){
  let time=0, clicks=0, generated=false, output, resolveReport;
  const promise=new Promise(resolve=>resolveReport=resolve);
  class Element { constructor(text=''){this.innerText=text;this.disabled=false} getClientRects(){return [1]} getAttribute(){return null} querySelectorAll(){return []} contains(other){return other===this||this.children?.includes(other)} closest(){return this.thought?this:null} focus(){} dispatchEvent(){}}
@@ -21,7 +21,12 @@ async function fixture({draft='',changedUrl=false,sendDelay=0,missingSend=false,
  const actualRole=role||(quill||fixedResponse?'G':'Q');
  const fragment=new Element('second block'),thought=new Element('private widget');thought.thought=true;
  const oldRoot=new Element(),newRoot=new Element();oldRoot.children=[old];newRoot.children=[reply,fragment,thought];
+ if(purpose==='setup')reply.innerText='PRONTO';
+ const complete=reply.innerText;
+ const partial='{"message":"Tonalidade e `exemplo';
  if(repeat)reply.innerText=old.innerText;
+ if(invalidJson||delayedJson)reply.innerText=partial;
+ if(fencedJson)reply.innerText='```json\n'+complete+'\n```';
  const messages=[];
  send.click=()=>{clicks++;messages.push(input.value);input.value='';generated=true;if(clickThrows)throw Error('click interrupted');};
  const doc={execCommand(command,ui,text){assert.equal(command,'insertText');setQuill(alter?text+'!':text);return true;},querySelectorAll(sel){
@@ -29,6 +34,7 @@ async function fixture({draft='',changedUrl=false,sendDelay=0,missingSend=false,
   if(sel==='#send'){if(lateAlter&&time>=sendDelay&&quill)setQuill(input.value+'!');return !missingSend&&time>=sendDelay?[send]:[];}
   if(sel==='model-response'||sel==='[data-message-author-role="assistant"]')return generated&&time>3000&&!oldMutation?[oldRoot,newRoot]:[oldRoot];
   if(sel==='#assistant'||sel.startsWith('#model-response-message-content')){
+   if(delayedJson&&time>=delayedJson&&!invalidJson)reply.innerText=complete;
    if(generated&&time>3000&&oldMutation){old.innerText='old changed';return [old];}
    return generated&&time>3000?[old,reply,...(multi?[fragment]:[]),...(thinking?[thought]:[])]:[old];
   }
@@ -54,7 +60,7 @@ async function fixture({draft='',changedUrl=false,sendDelay=0,missingSend=false,
     HTMLTextAreaElement:Textarea,HTMLInputElement:Input,Event:class {},PalukDetect:detector,
     Date:{now:()=>time},setTimeout:(cb,ms)=>{time+=ms;queueMicrotask(cb)},
     chrome:{runtime:{sendMessage:async r=>{output=r;resolveReport()}}},
-    task:{id:'id',role:actualRole,url:'https://chat.qwen.ai/c/test',text:message},
+    task:{id:'id',role:actualRole,purpose,url:'https://chat.qwen.ai/c/test',text:message},
     selectors:{input:'#editor',send:'#send',assistant:fixedResponse?'#model-response-message-content_abc':'#assistant',stop:'#stop'}};
  vm.createContext(context);
  vm.runInContext(fn+'\nrunTask(task,selectors)',context);
@@ -123,7 +129,16 @@ async function popupFixture(){
   r=await fixture({role,longGeneration:true});assert.ok(r.time>=30000);assert.equal(r.output.text,'{"message":"Paluk","public_summary":"Resumo"}');
  }
  r=await fixture({role:'C',quill:true,message:'Pãluxgnores α\n\nlinha 3\n'});assert.equal(r.clicks,1);assert.deepEqual(r.messages,['Pãluxgnores α\n\nlinha 3\n']);
- console.log('22 cenários DOM simulados aprovados: inclui turnos C/G, resposta repetida, widgets de pensamento e estabilidade após geração.');
+ for(const role of ['Q','D']){
+  r=await fixture({role,delayedJson:26000});
+  assert.equal(r.output.text,'{"message":"Paluk","public_summary":"Resumo"}');assert.ok(r.time>=36000);assert.equal(r.clicks,1);
+  r=await fixture({role,invalidJson:true});
+  assert.equal(r.output.text,'{"message":"Tonalidade e `exemplo');assert.ok(r.time>=63000);assert.equal(r.clicks,1);
+ }
+ r=await fixture({role:'Q',fencedJson:true});
+ assert.equal(r.output.text,'```json\n{"message":"Paluk","public_summary":"Resumo"}\n```');assert.ok(r.time<25000);
+ r=await fixture({role:'Q',purpose:'setup'});assert.equal(r.output.text,'PRONTO');assert.ok(r.time<25000);
+ console.log('28 cenários DOM simulados aprovados: inclui turnos C/G, resposta repetida, widgets de pensamento e estabilidade após geração.');
  await popupFixture();
 })().catch(e=>{console.error(e);process.exitCode=1;});
 

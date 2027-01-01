@@ -120,6 +120,13 @@ function runTask(task,selectors){
    return logical!==null&&normalize(logical)===expected&&
      normalize(val(el)).replace(/\n/g,'')===expected.replace(/\n/g,'');
  };
+ // The coordinator remains the authority on the envelope/schema. Here
+ // syntax completeness is only an additional signal that a Q/D response
+ // is not a prefix interrupted by streaming. Never rewrite the captured text.
+ const completeJson=text=>{
+   const fence=text.match(/^\s*```(?:json)?[ \t]*\n([\s\S]*?)\n```\s*$/);
+   try{JSON.parse(fence?fence[1]:text);return true;}catch{return false;}
+ };
  const checkUrl=()=>{if(location.href!==task.url)throw Error('A aba mudou de conversa; envio interrompido.');};
  let sent=false,observer=null,dirty=false;
  const wait=async()=>{await sleep(dirty?300:1200);dirty=false;};
@@ -190,7 +197,13 @@ function runTask(task,selectors){
         // Stability starts only after the stop control disappears; a long
         // reasoning/streaming pause must not count as completed output.
         if(generating||a.last!==last||!stable||a.anchor!==lastAnchor){last=a.last;lastAnchor=a.anchor;stable=generating?0:Date.now();}
-        if(!generating && Date.now()-stable>=10000){
+        // Q/D must provide an envelope. A long streaming pause can
+        // look like completion when the provider hides the stop indicator.
+        // Wait longer on invalid JSON; if it remains invalid, preserve it
+        // verbatim for the Lab's strict rejection/logging, never repair it.
+        const envelopeRole=task.purpose==='turn'&&(task.role==='Q'||task.role==='D');
+        const quietMs=envelopeRole&&!completeJson(last)?60000:10000;
+        if(!generating && Date.now()-stable>=quietMs){
           // Return only the configured assistant response, not composer/user text or reasoning widgets.
           await report({text:last});return;
         }
